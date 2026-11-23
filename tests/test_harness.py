@@ -386,6 +386,56 @@ class TestWorkshopHarness(unittest.TestCase):
         report_txt = (incomplete_dir / "docs" / "00-persona-loop-review-report.md").read_text(encoding="utf-8")
         self.assertIn("WARN", report_txt)
 
+    def test_12_facilitator_kit_duration_and_devcontainer(self):
+        """Verify dynamic duration parsing/timelines, Facilitator Kit docs, and .devcontainer generation."""
+        from harness import build_session_timeline, parse_duration_minutes
+
+        # 1. Natural language duration parsing
+        self.assertEqual(parse_duration_minutes("Gemini 4 Neon으로 90분 워크숍 만들어줘"), 90)
+        self.assertEqual(parse_duration_minutes("2시간짜리 Claude 에이전트 실습 만들어줘"), 120)
+        self.assertEqual(parse_duration_minutes("Build a 45 min quick lab"), 45)
+        self.assertEqual(parse_duration_minutes("Build a 1.5 hours hands-on lab"), 90)
+        self.assertEqual(parse_duration_minutes("Build a standard workshop"), 60)
+
+        # 2. Proportional timeline includes break automatically for >= 90 min
+        tl_60 = build_session_timeline(60)
+        tl_120 = build_session_timeline(120)
+        self.assertEqual(tl_60[-1]["end"], 60)
+        self.assertNotIn("break", [b["key"] for b in tl_60])
+        self.assertEqual(tl_120[-1]["end"], 120)
+        self.assertIn("break", [b["key"] for b in tl_120])
+
+        # 3. End-to-end 90-min KO workshop generates Facilitator Kit, DevContainer, and passes all gates
+        proj_dir = harness_cli.generate_from_prompt(
+            "Gemini 4 Neon으로 90분짜리 에이전트 코딩 워크숍 만들어줘",
+            target_dir=str(self.temp_dir),
+            init_only=True,
+        )
+        manifest = json.loads((proj_dir / "workshop.json").read_text(encoding="utf-8"))
+        self.assertEqual(manifest["duration_minutes"], 90)
+        self.assertEqual(manifest["models"]["cloud"], "gemini-4-neon")
+
+        runbook = (proj_dir / "RUNBOOK.md").read_text(encoding="utf-8")
+        self.assertIn("총 90분", runbook)
+        self.assertIn("무대 투입 10분 전 드라이런 체크리스트", runbook)
+        self.assertIn("HTTP 429", runbook)
+        self.assertIn("휴식 및 중간 환경 점검", runbook)
+
+        for rel in [
+            "docs/facilitator/EVENT_COMMS.md",
+            "docs/facilitator/TA_PLAYBOOK.md",
+            "docs/facilitator/SPEAKER_CHEATSHEET.md",
+            ".devcontainer/devcontainer.json",
+        ]:
+            self.assertTrue((proj_dir / rel).exists(), f"Missing facilitator artifact: {rel}")
+
+        dc = json.loads((proj_dir / ".devcontainer" / "devcontainer.json").read_text(encoding="utf-8"))
+        self.assertIn("python", dc["image"])
+        self.assertIn("GEMINI_API_KEY", dc["remoteEnv"])
+
+        self.assertTrue(harness_cli.doctor_workshop(str(proj_dir)))
+        self.assertTrue(harness_cli.test_workshop(str(proj_dir)))
+
 
 if __name__ == "__main__":
     unittest.main()

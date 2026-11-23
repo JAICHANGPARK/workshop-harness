@@ -642,6 +642,14 @@ def doctor_workshop(target_dir: str = None) -> bool:
 
     _rec("Attendee setup guide (SETUP_GUIDE.md)", (target / "SETUP_GUIDE.md").exists(), True)
     _rec("Facilitator runbook (RUNBOOK.md)", (target / "RUNBOOK.md").exists(), True)
+    _rec(
+        "Facilitator kit (EVENT_COMMS.md, TA_PLAYBOOK.md, SPEAKER_CHEATSHEET.md)",
+        (target / "docs" / "facilitator" / "EVENT_COMMS.md").exists()
+        and (target / "docs" / "facilitator" / "TA_PLAYBOOK.md").exists()
+        and (target / "docs" / "facilitator" / "SPEAKER_CHEATSHEET.md").exists(),
+        True,
+    )
+    _rec("GitHub Codespaces DevContainer (.devcontainer/devcontainer.json)", (target / ".devcontainer" / "devcontainer.json").exists(), True)
     _rec("Starter code directory (workshop/01_starter)", (target / "workshop" / "01_starter").exists(), True)
     _rec("Final solution directory (workshop/02_final)", (target / "workshop" / "02_final").exists(), True)
     _rec("Step-by-step labs (workshop/03_labs)", bool(list((target / "workshop" / "03_labs").glob("*.md"))) if (target / "workshop" / "03_labs").exists() else False, True)

@@ -135,6 +135,7 @@ def generate_all(
     target_dir: str = None,
     model_name: str = None,
     lang: str = None,
+    duration_minutes: int = 60,
 ):
     if not stack_str:
         inferred = parse_natural_prompt(topic or name or "")
@@ -149,13 +150,13 @@ def generate_all(
                 model_name = inferred["model"]
 
     print("=" * 70)
-    print(f"⚡ [ONE-CLICK FULL ORCHESTRATOR - uv Powered] Building Workshop: '{name}'")
+    print(f"⚡ [ONE-CLICK FULL ORCHESTRATOR - uv Powered] Building Workshop: '{name}' ({duration_minutes} min)")
     print("=" * 70)
 
     ensure_uv_dependencies()
 
     # 1. Scaffolding Structure
-    proj_dir = init_workshop(name, topic, target_dir, stack_str, model_name, lang=lang)
+    proj_dir = init_workshop(name, topic, target_dir, stack_str, model_name, lang=lang, duration_minutes=duration_minutes)
 
     # 2. Audit Cross-Architecture Compatibility
     print("\n[Step 2/9] Auditing Cross-Architecture Compatibility...")
@@ -210,25 +211,32 @@ def generate_from_prompt(
     stack_override: str = None,
     model_override: str = None,
     lang_override: str = None,
+    duration_override: int = None,
 ) -> Path:
-    """Zero-config natural language prompt entrypoint: infers name, topic, stack, lang, and 2026 model, then builds immediately."""
+    """Zero-config natural language prompt entrypoint: infers name, topic, stack, lang, duration, and 2026 model."""
     parsed = parse_natural_prompt(prompt)
     final_name = name_override or parsed["name"]
     final_topic = parsed["topic"]
     final_stack = stack_override or parsed["stack"]
     final_model = model_override or parsed["model"]
     final_lang = lang_override or parsed["lang"]
+    final_duration = int(duration_override) if duration_override else parsed.get("duration", 60)
 
     print("=" * 70)
     print("🗣️  [NATURAL LANGUAGE PROMPT ROUTER] Resolved Workshop Spec:")
-    print(f"   • Prompt : {prompt}")
-    print(f"   • Name   : {final_name}")
-    print(f"   • Topic  : {final_topic}")
-    print(f"   • Stack  : {final_stack}")
-    print(f"   • Model  : {final_model}")
-    print(f"   • Lang   : {final_lang}")
+    print(f"   • Prompt   : {prompt}")
+    print(f"   • Name     : {final_name}")
+    print(f"   • Topic    : {final_topic}")
+    print(f"   • Stack    : {final_stack}")
+    print(f"   • Model    : {final_model}")
+    print(f"   • Lang     : {final_lang}")
+    print(f"   • Duration : {final_duration} min")
     print("=" * 70)
 
     if init_only:
-        return init_workshop(final_name, final_topic, target_dir, final_stack, final_model, lang=final_lang)
-    return generate_all(final_name, final_topic, final_stack, target_dir, final_model, lang=final_lang)
+        return init_workshop(
+            final_name, final_topic, target_dir, final_stack, final_model, lang=final_lang, duration_minutes=final_duration
+        )
+    return generate_all(
+        final_name, final_topic, final_stack, target_dir, final_model, lang=final_lang, duration_minutes=final_duration
+    )

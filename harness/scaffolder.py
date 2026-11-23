@@ -10,6 +10,7 @@ import shutil
 from pathlib import Path
 
 from .auditors import audit_typography
+from .facilitator import generate_facilitator_kit, render_runbook
 from .registry import MODEL_REGISTRY, TEMPLATES_DIR
 from .router import _resolve_provider_config, detect_prompt_language, parse_natural_prompt
 
@@ -21,6 +22,7 @@ def init_workshop(
     stack_str: str = "python",
     model_name: str = None,
     lang: str = None,
+    duration_minutes: int = 60,
 ):
     raw_path = Path(target_dir) / name if target_dir else Path(name)
     project_dir = raw_path if raw_path.is_absolute() else (Path.cwd() / raw_path)
@@ -170,7 +172,7 @@ package = false
         "topic": topic,
         "lang": final_lang,
         "stack": stack,
-        "duration_minutes": 60,
+        "duration_minutes": int(duration_minutes or 60),
         "primary_provider": primary_provider,
         "provider_label": provider_label,
         "primary_api_key_env": primary_api_key_env,
@@ -198,139 +200,36 @@ package = false
         encoding="utf-8",
     )
 
-    if final_lang == "ko":
-        runbook_md = f"""# 진행자 및 TA 런북 (Runbook): {name}
-
-- **세션 주제**: {topic}
-- **기술 스택**: `{stack_str}`
-- **기본 클라우드 프로바이더**: {provider_label} (`{primary_api_key_env}`)
-- **사용 모델**: 클라우드 `{default_cloud_model}` | 코디네이터 `{default_flagship_model}` | 로컬 `{default_local_model}` | 로컬 멀티모달 임베딩 `{default_local_embedding_model}`
-- **발표자 (Facilitator)**: 리드 진행자
-- **현장 서포트 (TA)**: 실습 지원 TA 팀
-
----
-
-## 세션 타임라인 (총 60분)
-
-### 00m - 10m: 오프닝 및 개발 환경 점검
-- **Facilitator**: `SETUP_GUIDE.md` 사전 준비 사항을 간단히 짚어주고, 전체 아키텍처와 `./scripts/check_env.sh` 실행 화면을 시연합니다.
-- **TA**: 환경 점검 스크립트에서 에러가 난 참가자를 1:1로 도와주고, 저사양 노트북 참가자는 `output/colab/workshop_starter.ipynb` (Google Colab 폴백)으로 바로 안내합니다.
-
-### 10m - 25m: Lab 01 - 환경 설정 및 클라이언트 연결 확인 (Smoke Test)
-- **Facilitator**: `workshop/01_starter` 스타터 코드 구조를 설명하고 `TODO: [Lab 01]` 연결 코드를 라이브로 작성합니다.
-- **TA**: `.env` 파일의 `{primary_api_key_env}` 입력이나 로컬 LLM 서버(`ollama serve`, 포트 `11434`) 실행을 돕습니다.
-
-### 25m - 45m: Lab 02 - Structured Output (JSON 스키마 응답) 및 Tool Calling
-- **Facilitator**: `prompt-pack/README.md`의 JSON 스키마 정의와 툴 콜링·서브 에이전트 라우팅 구현을 시연합니다.
-- **TA**: 스키마 검증 에러나 로컬 포트(`11434` / `1234`) 충돌 이슈를 빠르게 해결합니다.
-
-### 45m - 55m: Lab 03 - End-to-End 파이프라인 실행 및 동작 검증
-- **Facilitator**: `workshop/02_final` 정답 코드를 함께 살펴보고 `python3 scripts/verify_workshop.py .` 검증 스크립트를 실행합니다.
-- **TA**: 참가자별 최종 실행 결과를 확인합니다.
-
-### 55m - 60m: Q&A 및 마무리
-- **Facilitator**: 핵심 내용을 정리하고 PDF 핸드아웃(`output/pdf/`)과 피드백 설문 링크를 공유합니다.
-"""
-    elif final_lang == "ja":
-        runbook_md = f"""# Facilitator & TA Runbook (ランブック): {name}
-
-- **Session Title**: {topic}
-- **Tech Stack**: `{stack_str}`
-- **Primary Cloud Provider**: {provider_label} (`{primary_api_key_env}`)
-- **Primary Cloud Model**: `{default_cloud_model}` | **Coordinator**: `{default_flagship_model}` | **Local Model**: `{default_local_model}` | **Local Multimodal Embedding**: `{default_local_embedding_model}`
-- **Facilitator**: Workshop Lead Facilitator
-- **Teaching Assistants (TA)**: Roaming TA Team
-
----
-
-## Session Timeline (60分タイムライン)
-
-### 00m - 10m: オープニング・環境検証
-- **Facilitator**: `SETUP_GUIDE.md` とアーキテクチャ概要を説明し、`./scripts/check_env.sh` を実演します。
-- **TA**: 環境チェックエラーの参加者をサポートし、低メモリPCの参加者を `output/colab/workshop_starter.ipynb` の **Fallback (フォールバック)** へ案内します。
-
-### 10m - 25m: Lab 01 - 環境構築・クライアント Smoke Test (スモークテスト)
-- **Facilitator**: `workshop/01_starter` の **Starter Code (スターターコード)** を解説し、`TODO: [Lab 01]` を実装します。
-- **TA**: `.env` の `{primary_api_key_env}` 設定またはローカルサーバー (`ollama serve`, ポート `11434`) の起動を支援します。
-
-### 25m - 45m: Lab 02 - Structured Outputs (構造化出力) と Tool Calling (ツール呼び出し)
-- **Facilitator**: `prompt-pack/README.md` の出力スキーマ定義とツール連携を実演します。
-- **TA**: スキーマ検証エラーやポート競合の解消をサポートします。
-
-### 45m - 55m: Lab 03 - End-to-End パイプライン検証
-- **Facilitator**: `workshop/02_final` のリファレンス実装を共有し、`python3 scripts/verify_workshop.py .` を実行します。
-- **TA**: 参加者の完了チェックポイントを確認します。
-
-### 55m - 60m: Q&A・クロージング
-- **Facilitator**: まとめ、PDFハンドアウト (`output/pdf/`) の共有、アンケート案内を行います。
-"""
-    elif final_lang == "zh":
-        runbook_md = f"""# Facilitator & TA Runbook (演练手册): {name}
-
-- **Session Title**: {topic}
-- **Tech Stack**: `{stack_str}`
-- **Primary Cloud Provider**: {provider_label} (`{primary_api_key_env}`)
-- **Primary Cloud Model**: `{default_cloud_model}` | **Coordinator**: `{default_flagship_model}` | **Local Model**: `{default_local_model}` | **Local Multimodal Embedding**: `{default_local_embedding_model}`
-- **Facilitator**: Workshop Lead Facilitator
-- **Teaching Assistants (TA)**: Roaming TA Team
-
----
-
-## Session Timeline (60分钟议程)
-
-### 00m - 10m: 开场与环境检查
-- **Facilitator**: 讲解 `SETUP_GUIDE.md` 与整体架构，演示运行 `./scripts/check_env.sh`。
-- **TA**: 协助排查环境检测报错，引导低内存笔记本参与者使用 `output/colab/workshop_starter.ipynb` **Fallback (回退策略)**。
-
-### 10m - 25m: Lab 01 - 环境配置与客户端 Smoke Test (冒烟测试)
-- **Facilitator**: 介绍 `workshop/01_starter` **Starter Code (Starter 初始代码)** 结构并演示完成 `TODO: [Lab 01]`。
-- **TA**: 协助配置 `.env` 中的 `{primary_api_key_env}` 或启动本地服务 (`ollama serve`, 端口 `11434`)。
-
-### 25m - 45m: Lab 02 - Structured Outputs (结构化输出) 与 Tool Calling (工具调用)
-- **Facilitator**: 演示 `prompt-pack/README.md` 中的类型安全输出 Schema 与工具调用集成。
-- **TA**: 协助解决 Schema 校验与端口冲突问题。
-
-### 45m - 55m: Lab 03 - End-to-End 流水线与完整性验证
-- **Facilitator**: 展示 `workshop/02_final` 参考实现并运行 `python3 scripts/verify_workshop.py .`。
-- **TA**: 核对参与者实验完成检查点。
-
-### 55m - 60m: 答疑与总结
-- **Facilitator**: 总结回顾、分发 PDF 讲义 (`output/pdf/`) 并收集反馈问卷。
-"""
-    else:
-        runbook_md = f"""# Facilitator & TA Runbook: {name}
-
-- **Session Title**: {topic}
-- **Tech Stack**: `{stack_str}`
-- **Primary Cloud Provider**: {provider_label} (`{primary_api_key_env}`)
-- **Primary Cloud Model**: `{default_cloud_model}` | **Coordinator**: `{default_flagship_model}` | **Local Model**: `{default_local_model}` | **Local Multimodal Embedding**: `{default_local_embedding_model}`
-- **Facilitator**: Workshop Lead Facilitator
-- **Teaching Assistants (TA)**: Roaming TA Team
-
----
-
-## Session Timeline (60 Minutes)
-
-### 00m - 10m: Opening & Environment Verification
-- **Facilitator**: Walk through `SETUP_GUIDE.md`, architecture overview, and demo `./scripts/check_env.sh` execution.
-- **TA**: Provide 1:1 support for attendees with environment check errors; direct low-RAM or restricted laptops to `output/colab/workshop_starter.ipynb`.
-
-### 10m - 25m: Lab 01 - Environment Setup & Client Sanity Check
-- **Facilitator**: Explain `workshop/01_starter` code structure and demo `TODO: [Lab 01]` completion.
-- **TA**: Help attendees configure `{primary_api_key_env}` in `.env` or start the local LLM server (`ollama serve` on port `11434`).
-
-### 25m - 45m: Lab 02 - Structured Outputs, Tool Calling & Agent Routing
-- **Facilitator**: Demo typed Output Schema definition (`prompt-pack/README.md`) and sub-agent/tool integration.
-- **TA**: Assist attendees with schema validation or port conflict errors.
-
-### 45m - 55m: Lab 03 - End-to-End Pipeline & Verification
-- **Facilitator**: Share and demo the `workshop/02_final` reference solution and run `python3 scripts/verify_workshop.py .`.
-- **TA**: Verify attendee completion checkpoints.
-
-### 55m - 60m: Q&A & Feedback Survey
-- **Facilitator**: Session retrospective, share PDF handouts (`output/pdf/`), and collect attendee feedback survey responses.
-"""
+    duration_val = int(duration_minutes or 60)
+    runbook_md = render_runbook(
+        name=name,
+        topic=topic,
+        stack_str=stack_str,
+        provider_label=provider_label,
+        primary_api_key_env=primary_api_key_env,
+        default_cloud_model=default_cloud_model,
+        default_flagship_model=default_flagship_model,
+        default_local_model=default_local_model,
+        default_local_embedding_model=default_local_embedding_model,
+        duration_minutes=duration_val,
+        lang=final_lang,
+    )
     (project_dir / "RUNBOOK.md").write_text(runbook_md, encoding="utf-8")
+
+    # Generate Facilitator Kit (EVENT_COMMS.md, TA_PLAYBOOK.md, SPEAKER_CHEATSHEET.md) & .devcontainer/devcontainer.json
+    generate_facilitator_kit(
+        project_dir=project_dir,
+        name=name,
+        topic=topic,
+        stack=stack,
+        provider_label=provider_label,
+        primary_api_key_env=primary_api_key_env,
+        default_cloud_model=default_cloud_model,
+        default_flagship_model=default_flagship_model,
+        default_local_model=default_local_model,
+        duration_minutes=duration_val,
+        lang=final_lang,
+    )
 
     # 4. Create .env.sample, .gitignore, Intel Mac fallback guide & ELI5 cheat sheet
     env_lines = ["# Sample Environment Variables"]
@@ -813,13 +712,15 @@ This repository contains pre-event preparation documents and hands-on lab code f
 
 ```text
 .
+├── .devcontainer/               # GitHub Codespaces zero-setup cloud dev environment
 ├── AGENTS.md                     # AI Agent & Typography rules (No Em Dash rule)
 ├── CLAUDE.md                     # Claude Code instructions
 ├── RUNBOOK.md                    # Facilitator & TA execution runbook
 ├── SETUP_GUIDE.md                # Unified attendee preparation guide
-├── workshop.json                 # Canonical workshop manifest (stack, models, lang, artifacts)
+├── workshop.json                 # Canonical workshop manifest (stack, models, lang, duration)
 ├── pyproject.toml                # Astral uv dependency file
-├── docs/                        # Detailed topic docs, architecture compatibility & persona review reports
+├── docs/                        # Detailed topic docs, facilitator kit & review reports
+│   ├── facilitator/             # Event comms, TA 1-page playbook & speaker cheatsheet
 │   ├── 00-architecture-compatibility-matrix.md
 │   └── 00-persona-loop-review-report.md
 ├── workshop/                    # Day-of hands-on labs

@@ -100,6 +100,20 @@ def test_code_execution(target_dir: Path):
             print(f"❌ workshop.json manifest check: FAILED ({exc})")
             passed = False
 
+    # Validate .devcontainer/devcontainer.json if present
+    devcontainer_file = target_dir / ".devcontainer" / "devcontainer.json"
+    if devcontainer_file.exists():
+        try:
+            dc = json.loads(devcontainer_file.read_text(encoding="utf-8"))
+            if isinstance(dc, dict) and dc.get("image"):
+                print("✅ .devcontainer/devcontainer.json check: PASSED")
+            else:
+                print("❌ .devcontainer/devcontainer.json check: FAILED (missing image)")
+                passed = False
+        except Exception as exc:
+            print(f"❌ .devcontainer/devcontainer.json check: FAILED ({exc})")
+            passed = False
+
     # Validate .gitignore protects .env in scaffolded workshops
     if (target_dir / ".env.sample").exists() or manifest_file.exists():
         gi_path = target_dir / ".gitignore"

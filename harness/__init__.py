@@ -32,7 +32,8 @@ from .registry import (
     TEMPLATES_DIR,
     ensure_uv_dependencies,
 )
-from .router import _resolve_provider_config, detect_prompt_language, parse_natural_prompt
+from .facilitator import build_session_timeline, generate_facilitator_kit, render_runbook
+from .router import _resolve_provider_config, detect_prompt_language, parse_duration_minutes, parse_natural_prompt
 from .scaffolder import init_workshop
 
 __all__ = [
@@ -44,8 +45,12 @@ __all__ = [
     "AWKWARD_LITERAL_TRANSLATION_REPLACEMENTS",
     "ensure_uv_dependencies",
     "detect_prompt_language",
+    "parse_duration_minutes",
     "_resolve_provider_config",
     "parse_natural_prompt",
+    "build_session_timeline",
+    "render_runbook",
+    "generate_facilitator_kit",
     "list_models",
     "audit_models",
     "sanitize_no_em_dash",

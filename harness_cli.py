@@ -66,6 +66,7 @@ def main():
     prompt_parser.add_argument("--stack", default=None, help="Optional comma-separated stack override")
     prompt_parser.add_argument("--model", default=None, help="Optional AI model override")
     prompt_parser.add_argument("--lang", default=None, help="Optional documentation language override (en, ko, ja, zh)")
+    prompt_parser.add_argument("--duration", type=int, default=None, help="Optional session duration in minutes (e.g. 45, 60, 90, 120, 180)")
     prompt_parser.add_argument("--init-only", action="store_true", help="Only scaffold repository without PDF/Colab/Slides build")
 
     # init command
@@ -74,8 +75,9 @@ def main():
     init_parser.add_argument("--prompt", default=None, help="Natural language prompt to auto-infer name, topic, stack, and model")
     init_parser.add_argument("--topic", default=None, help="Workshop topic")
     init_parser.add_argument("--stack", default=None, help="Tech stack (comma-separated, e.g. python, claude, openai, adk, typescript, go)")
-    init_parser.add_argument("--model", default=None, help="Primary AI model tag (e.g. gemini-4-hydrogen, claude-sonnet-5-5, claude-fable-5-2, gpt-6.1-sol)")
+    init_parser.add_argument("--model", default=None, help="Primary AI model tag (e.g. gemini-4-hydrogen, gemini-4-neon, claude-sonnet-5-5, gpt-6.1-sol)")
     init_parser.add_argument("--lang", default=None, help="Documentation language override (en, ko, ja, zh)")
+    init_parser.add_argument("--duration", type=int, default=None, help="Session duration in minutes (default: 60)")
     init_parser.add_argument("--dir", "--target", dest="dir", default=None, help="Target parent directory")
 
     # generate-all (One-Click Full Orchestration)
@@ -84,8 +86,9 @@ def main():
     gen_all_parser.add_argument("--prompt", default=None, help="Natural language prompt to auto-infer name, topic, stack, and model")
     gen_all_parser.add_argument("--topic", default=None, help="Workshop topic")
     gen_all_parser.add_argument("--stack", default=None, help="Tech stack (comma-separated, e.g. python, claude, openai, ollama)")
-    gen_all_parser.add_argument("--model", default=None, help="Primary AI model tag (e.g. gemini-4-hydrogen, claude-sonnet-5-5, gpt-6.1-sol)")
+    gen_all_parser.add_argument("--model", default=None, help="Primary AI model tag (e.g. gemini-4-hydrogen, gemini-4-neon, claude-sonnet-5-5, gpt-6.1-sol)")
     gen_all_parser.add_argument("--lang", default=None, help="Documentation language override (en, ko, ja, zh)")
+    gen_all_parser.add_argument("--duration", type=int, default=None, help="Session duration in minutes (default: 60)")
     gen_all_parser.add_argument("--dir", "--target", dest="dir", default=None, help="Target parent directory")
 
     # list-models command
@@ -162,6 +165,7 @@ def main():
             stack_override=args.stack,
             model_override=args.model,
             lang_override=args.lang,
+            duration_override=args.duration,
         )
     elif args.command == "init":
         if args.prompt:
@@ -173,6 +177,7 @@ def main():
                 stack_override=args.stack,
                 model_override=args.model,
                 lang_override=args.lang,
+                duration_override=args.duration,
             )
         else:
             if not args.name and args.topic:
@@ -181,9 +186,18 @@ def main():
                 args.stack = args.stack or parsed["stack"]
                 args.model = args.model or parsed["model"]
                 args.lang = args.lang or parsed["lang"]
+                args.duration = args.duration or parsed.get("duration", 60)
             elif not args.name:
                 init_parser.error("one of --name, --prompt, or --topic is required")
-            init_workshop(args.name, args.topic or "BWAI Hands-on Workshop", args.dir, args.stack or "python", args.model, lang=args.lang)
+            init_workshop(
+                args.name,
+                args.topic or "BWAI Hands-on Workshop",
+                args.dir,
+                args.stack or "python",
+                args.model,
+                lang=args.lang,
+                duration_minutes=args.duration or 60,
+            )
     elif args.command == "generate-all":
         if args.prompt:
             generate_from_prompt(
@@ -194,6 +208,7 @@ def main():
                 stack_override=args.stack,
                 model_override=args.model,
                 lang_override=args.lang,
+                duration_override=args.duration,
             )
         else:
             if not args.name and args.topic:
@@ -202,9 +217,18 @@ def main():
                 args.stack = args.stack or parsed["stack"]
                 args.model = args.model or parsed["model"]
                 args.lang = args.lang or parsed["lang"]
+                args.duration = args.duration or parsed.get("duration", 60)
             elif not args.name:
                 gen_all_parser.error("one of --name, --prompt, or --topic is required")
-            generate_all(args.name, args.topic or "BWAI Hands-on Workshop", args.stack, args.dir, args.model, lang=args.lang)
+            generate_all(
+                args.name,
+                args.topic or "BWAI Hands-on Workshop",
+                args.stack,
+                args.dir,
+                args.model,
+                lang=args.lang,
+                duration_minutes=args.duration or 60,
+            )
     elif args.command == "list-models":
         list_models(args.provider)
     elif args.command == "doctor":

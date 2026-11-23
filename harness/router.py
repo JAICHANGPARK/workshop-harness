@@ -20,6 +20,18 @@ def detect_prompt_language(text: str) -> str:
     return "en"
 
 
+def parse_duration_minutes(text: str, default: int = 60) -> int:
+    """Extract workshop duration in minutes from natural language (e.g. '90분', '2시간', '90 min', '1.5 hours')."""
+    s = (text or "").lower()
+    m_hr = re.search(r"(\d+(?:\.\d+)?)\s*(?:hours?|hrs?|시간|時間|小时)", s)
+    if m_hr:
+        return max(30, int(round(float(m_hr.group(1)) * 60)))
+    m_min = re.search(r"(\d+)\s*(?:minutes?|mins?|분|分|分钟)", s)
+    if m_min:
+        return max(30, int(m_min.group(1)))
+    return default
+
+
 def _resolve_provider_config(stack: list, model_name: str = None) -> dict:
     """Resolve primary AI provider, default workhorse/flagship models, SDK packages, and API key env vars."""
     normalized_model = DEPRECATED_MODEL_REPLACEMENTS.get(model_name, model_name) if model_name else None
@@ -443,4 +455,5 @@ def parse_natural_prompt(prompt: str) -> dict:
         "stack": ",".join(seen_stack),
         "model": detected_model,
         "lang": detected_lang,
+        "duration": parse_duration_minutes(raw),
     }
