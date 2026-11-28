@@ -85,10 +85,16 @@ else
     WARN_COUNT=$((WARN_COUNT + 1))
 fi
 
-# 6. Check Port 8000 conflict (relevant for Google ADK `adk web`)
+# 6. Check Port 8000 / 8001 conflicts (relevant for Google ADK `adk web` & MCP Streamable HTTP)
 if command -v lsof &> /dev/null && lsof -iTCP:8000 -sTCP:LISTEN &> /dev/null; then
     echo -e "${YELLOW}[WARN] Port 8000 is currently in use (If running ADK, use: adk web --port 8080).${NC}"
     WARN_COUNT=$((WARN_COUNT + 1))
+fi
+if command -v lsof &> /dev/null && lsof -iTCP:8001 -sTCP:LISTEN &> /dev/null; then
+    echo -e "${YELLOW}[WARN] Port 8001 is currently in use (MCP Streamable HTTP default port; pass --port 8002 if needed).${NC}"
+    WARN_COUNT=$((WARN_COUNT + 1))
+elif echo "$WORKSHOP_STACK" | grep -qE "(mcp|fastmcp)"; then
+    echo -e "${GREEN}[OK] Port 8001:${NC} available for MCP Streamable HTTP server (/mcp)"
 fi
 
 # 7. Check Git

@@ -436,6 +436,66 @@ class TestWorkshopHarness(unittest.TestCase):
         self.assertTrue(harness_cli.doctor_workshop(str(proj_dir)))
         self.assertTrue(harness_cli.test_workshop(str(proj_dir)))
 
+    def test_13_mcp_server_and_adk_v214_updates(self):
+        """Verify MCP Server (FastMCP) + ADK MCPToolset scaffolding, ADK v2.14+ EvalSet schema, and compatibility checks."""
+        # 1. Natural language routing detects both mcp and adk + duration
+        parsed = harness_cli.parse_natural_prompt("MCP 서버와 Google ADK로 90분 워크숍 만들어줘")
+        parsed_stack = parsed["stack"].split(",")
+        self.assertIn("mcp", parsed_stack)
+        self.assertIn("adk", parsed_stack)
+        self.assertEqual(parsed["duration"], 90)
+
+        # 2. Scaffold ADK + MCP workshop
+        adk_mcp_dir = harness_cli.generate_from_prompt(
+            "MCP 서버와 Google ADK로 90분 워크숍 만들어줘",
+            target_dir=str(self.temp_dir),
+            init_only=True,
+        )
+        pyproject_txt = (adk_mcp_dir / "pyproject.toml").read_text(encoding="utf-8")
+        self.assertIn("google-adk[mcp]>=2.14.0", pyproject_txt)
+        self.assertIn("mcp[cli]>=1.20.0", pyproject_txt)
+
+        env_sample = (adk_mcp_dir / ".env.sample").read_text(encoding="utf-8")
+        self.assertIn("MCP_SERVER_URL=http://127.0.0.1:8001/mcp", env_sample)
+
+        self.assertTrue((adk_mcp_dir / "workshop" / "01_starter" / "mcp_server.py").exists())
+        self.assertTrue((adk_mcp_dir / "workshop" / "02_final" / "mcp_server.py").exists())
+
+        final_agent_txt = (adk_mcp_dir / "workshop" / "02_final" / "agent.py").read_text(encoding="utf-8")
+        self.assertIn("MCPToolset", final_agent_txt)
+        self.assertIn("StreamableHTTPConnectionParams", final_agent_txt)
+
+        # Verify ADK v2.14+ Pydantic EvalSet schema
+        evalset_data = json.loads((adk_mcp_dir / "workshop" / "02_final" / "evalset.json").read_text(encoding="utf-8"))
+        self.assertIsInstance(evalset_data, dict)
+        self.assertEqual(evalset_data.get("eval_set_id"), "sre_release_gate_evalset")
+        self.assertTrue(isinstance(evalset_data.get("eval_cases"), list) and len(evalset_data["eval_cases"]) > 0)
+
+        # Verify DevContainer forwards both 8000 (adk web) and 8001 (FastMCP)
+        dc = json.loads((adk_mcp_dir / ".devcontainer" / "devcontainer.json").read_text(encoding="utf-8"))
+        self.assertIn(8000, dc["forwardPorts"])
+        self.assertIn(8001, dc["forwardPorts"])
+        self.assertEqual(dc["remoteEnv"].get("MCP_SERVER_URL"), "http://127.0.0.1:8001/mcp")
+
+        # Verify compatibility audit, doctor, and integrity checks
+        issues = harness_cli.audit_compatibility("python,adk,mcp", str(adk_mcp_dir))
+        self.assertTrue(any("MCP" in it["tool"] for it in issues))
+        self.assertTrue(harness_cli.doctor_workshop(str(adk_mcp_dir)))
+        self.assertTrue(harness_cli.test_workshop(str(adk_mcp_dir)))
+
+        # 3. Scaffold standalone MCP server workshop (without ADK)
+        mcp_only_dir = harness_cli.generate_from_prompt(
+            "FastMCP로 MCP 서버 핸즈온 실습 만들어줘",
+            target_dir=str(self.temp_dir),
+            init_only=True,
+        )
+        mcp_pyproject = (mcp_only_dir / "pyproject.toml").read_text(encoding="utf-8")
+        self.assertIn("mcp[cli]>=1.20.0", mcp_pyproject)
+        self.assertNotIn("google-adk", mcp_pyproject)
+        self.assertTrue((mcp_only_dir / "workshop" / "01_starter" / "mcp_server.py").exists())
+        self.assertTrue((mcp_only_dir / "workshop" / "02_final" / "mcp_server.py").exists())
+        self.assertTrue(harness_cli.test_workshop(str(mcp_only_dir)))
+
 
 if __name__ == "__main__":
     unittest.main()

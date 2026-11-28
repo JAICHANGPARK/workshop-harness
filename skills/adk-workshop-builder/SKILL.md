@@ -18,7 +18,7 @@ Automates the end-to-end creation of technical hands-on workshops focused on **G
 
 | Language Track | Official Repository / Package | Dependency Installation | Required Entry Point | Harness CLI Command |
 |---|---|---|---|---|
-| **Python** | `google/adk-python` (`google-adk`) | `uv add google-adk google-genai pydantic` | `agent.py` exposing `root_agent` | `python3 harness_cli.py init --name "..." --stack "python,adk"` |
+| **Python** | `google/adk-python` (`google-adk`) | `uv add "google-adk[mcp]>=2.14.0" google-genai pydantic` | `agent.py` exposing `root_agent` | `python3 harness_cli.py init --name "..." --stack "python,adk,mcp"` |
 | **Python + Claude / OpenAI (`LiteLlm`)** | `google-adk` + `litellm>=1.84.0` | `uv add google-adk litellm anthropic openai` | `agent.py` using `LiteLlm(model="...")` | `python3 harness_cli.py init --name "..." --stack "python,adk,claude"` |
 | **Go (Golang)** | `google/adk-go` (`google.golang.org/adk/v2`) | `go get google.golang.org/adk/v2@latest` | `main.go` | `python3 harness_cli.py init --name "..." --stack "go,adk"` |
 | **Java 21+** | `google/adk-java` (`com.google.adk:google-adk`) | `implementation 'com.google.adk:google-adk:0.5.0'` | `src/main/java/com/example/adk/AdkWorkshopApp.java` | `python3 harness_cli.py init --name "..." --stack "java,adk"` |
@@ -59,15 +59,70 @@ flowchart TD
     OpsAgent -->|"Tool Confirmation (HITL)"| ToolExec["Custom Function / MCP Tool"]
 ```
 
-### 2. Custom Function Tools & MCP Toolset Integration
-- **Python Function Tools**: Plain Python functions with clear type annotations and docstrings (parsed automatically by ADK to construct the JSON schema for Gemini).
-- **MCP Integration (`MCPToolset`)**: Connect external Model Context Protocol servers directly into ADK agents for standardized tool discovery.
+### 2. Custom Function Tools & MCP Toolset Integration (`FastMCP` + `MCPToolset`)
+- **Python Function Tools**: Plain Python functions with clear type annotations and docstrings (parsed automatically by ADK to construct the JSON schema for Gemini). Note that ADK v2.14+ passes `Enum` members (not raw strings) to Enum-typed parameters.
+- **Local FastMCP Server (`mcp[cli]>=1.20.0`)**: Expose tools via Streamable HTTP (`transport="streamable-http"`, path `"/mcp"`) on **port `8001`** (`http://127.0.0.1:8001/mcp`) so it does not collide with `adk web` on port `8000`.
+- **ADK `MCPToolset` (`google-adk[mcp]>=2.14.0`)**: Connect via `StreamableHTTPConnectionParams` for remote/HTTP servers or `StdioConnectionParams` for local subprocess servers.
+
+```python
+# mcp_server.py (Port 8001 to avoid adk web :8000 collision)
+from mcp.server.fastmcp import FastMCP
+
+mcp = FastMCP("workshop_mcp_server")
+
+@mcp.tool()
+def lookup_service_slo(service_name: str) -> dict:
+    """Returns target SLO latency for a microservice."""
+    return {"service": service_name, "target_p99_ms": 250}
+
+if __name__ == "__main__":
+    mcp.run(transport="streamable-http", host="127.0.0.1", port=8001, path="/mcp")
+```
+
+```python
+# agent.py (ADK MCPToolset via StreamableHTTPConnectionParams & StdioConnectionParams)
+import os
+from mcp import StdioServerParameters
+from google.adk.agents import LlmAgent
+from google.adk.tools.mcp_tool import MCPToolset, StreamableHTTPConnectionParams, StdioConnectionParams
+
+http_mcp = MCPToolset(
+    connection_params=StreamableHTTPConnectionParams(
+        url=os.getenv("MCP_SERVER_URL", "http://127.0.0.1:8001/mcp"),
+        timeout=30,
+    ),
+    tool_filter=["lookup_service_slo"],
+)
+
+# Alternative local subprocess MCP server:
+# stdio_mcp = MCPToolset(
+#     connection_params=StdioConnectionParams(
+#         server_params=StdioServerParameters(command="python3", args=["mcp_server.py", "--transport", "stdio"]),
+#     )
+# )
+
+root_agent = LlmAgent(
+    name="mcp_adk_coordinator",
+    model="gemini-4-neon",
+    instruction="Use MCP tools to inspect microservice SLO targets.",
+    tools=[http_mcp],
+)
+```
 
 ### 3. Human-in-the-Loop (HITL) Tool Confirmation
 - For state-mutating or sensitive operations (e.g., cloud scaling, database writes, external API mutations), configure ADK Tool Confirmation or `before_tool_callback` hooks to require explicit human approval in `adk web` before tool execution proceeds.
 
 ### 4. Agent Trajectory & Response Evaluation (`adk eval`)
-- Author `evalset.json` and `test_config.json` files to assert both **Trajectory Accuracy** (exact sequence of delegated sub-agents and tool calls) and **Response Match Score**.
+- Author Pydantic `EvalSet` / `EvalCase` JSON files (`evalset.json` with `eval_set_id`, `eval_cases`, `invocation_id`, `user_content`, `final_response`, `intermediate_data.tool_uses`) and pass optional `--eval_storage_uri` when running in read-only environments.
+
+### 5. ADK v2.14+ Breaking Changes (November 2026)
+| Area | What Changed in ADK v2.14+ | Workshop Action |
+|---|---|---|
+| **`adk web` Dev UI** | Interactive visual node-wiring agent builder was removed | Teach code-first scaffolding (`adk create` / `agents-cli create`); use `adk web` strictly for running, event tracing, debugging, and evals |
+| **`evalset.json` Schema** | Transitioned to structured Pydantic `EvalSet` & `EvalCase` models | Use `eval_set_id` + `eval_cases` object schema; pass `--eval_storage_uri` for external storage |
+| **`Enum` Tool Parameters** | Tools with `Enum` type hints now receive actual `Enum` members, not raw strings | Access `.value` on Enum arguments instead of treating them as strings |
+| **App Naming Validation** | Strict regex `^[a-zA-Z][a-zA-Z0-9_-]*$` enforced during runner/eval init | Avoid spaces or special characters in `app_name` / `agent.name` |
+| **Model Selection** | `gemini-4-neon` fills the mid-tier reasoning gap between `gemini-4-hydrogen` and `gemini-4-carbon` | Use `gemini-4-neon` for complex coding/debugging workshops; `gemini-4-hydrogen` for fast workers |
 
 ---
 
@@ -374,8 +429,8 @@ fun main() {
 |---|---|---|
 | `ValueError: No root_agent found in agent.py` | Missing `root_agent` variable name | Ensure top-level agent instance in `agent.py` is named exactly `root_agent` |
 | `ValueError: Tool function must have a docstring` | Python function passed to `tools=[]` lacks docstring | Add a descriptive docstring and parameter type annotations to the tool function |
-| `Address already in use: 127.0.0.1:8000` | Previous `adk web` or `adk api_server` process active | Run `adk web --port 8080` or terminate old process on port 8000 |
-| `MissingDependency: google-adk` | Virtualenv missing ADK library | Run `uv add google-adk` or `pip install google-adk` |
+| `Address already in use: 127.0.0.1:8000` | Previous `adk web` or `adk api_server` process active, or FastMCP server bound to `:8000` | Run `adk web --port 8080` and bind FastMCP server to port `8001` (`--port 8001`) |
+| `MissingDependency: google-adk` / `mcp` | Virtualenv missing ADK or MCP extra | Run `uv add "google-adk[mcp]>=2.14.0" "mcp[cli]>=1.20.0"` |
 
 ---
 

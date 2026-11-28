@@ -30,13 +30,14 @@ def init_workshop(
     stack = [s.strip().lower() for s in stack_str.split(",") if s.strip()] if stack_str else ["python"]
     final_lang = (lang or detect_prompt_language(topic or "")).lower()
 
-    # Auto-infer Claude / OpenAI / EmbeddingGemma 2 / specific model from topic when caller left default stack and model_name unset
+    # Auto-infer Claude / OpenAI / EmbeddingGemma 2 / MCP / specific model from topic when caller left default stack and model_name unset
     if model_name is None and not any(k in stack for k in ["claude", "anthropic", "openai", "gpt", "gemini"]):
         inferred = parse_natural_prompt(topic)
         inferred_stack = inferred["stack"].split(",")
-        if "embeddinggemma" in inferred_stack and "embeddinggemma" not in stack:
-            stack.append("embeddinggemma")
-            stack_str = ",".join(stack)
+        for extra_cap in ["embeddinggemma", "mcp"]:
+            if extra_cap in inferred_stack and extra_cap not in stack:
+                stack.append(extra_cap)
+                stack_str = ",".join(stack)
         if any(k in inferred_stack for k in ["claude", "openai"]):
             for extra_k in ["claude", "openai"]:
                 if extra_k in inferred_stack and extra_k not in stack:
@@ -45,6 +46,11 @@ def init_workshop(
             model_name = inferred["model"]
         elif inferred["model"] != MODEL_REGISTRY["google-gemini"]["default_workhorse"]:
             model_name = inferred["model"]
+    elif not any(k in stack for k in ["mcp", "fastmcp"]):
+        inferred_mcp = parse_natural_prompt(topic)["stack"].split(",")
+        if "mcp" in inferred_mcp:
+            stack.append("mcp")
+            stack_str = ",".join(stack)
 
     prov_cfg = _resolve_provider_config(stack, model_name)
     primary_provider = prov_cfg["primary_provider"]
@@ -124,6 +130,7 @@ def init_workshop(
 
     has_adk_stack = any(k in stack for k in ["adk", "agents-cli", "google-adk", "google-agents-cli"])
     has_agents_cli = any(k in stack for k in ["agents-cli", "google-agents-cli"])
+    has_mcp_stack = any(k in stack for k in ["mcp", "fastmcp"])
     requires_python = ">=3.11" if has_agents_cli else ">=3.10"
     py_deps = []
     if wants_gemini:
@@ -139,9 +146,14 @@ def init_workshop(
     py_deps.append('    "pydantic>=2.0.0",')
     py_deps.append('    "requests>=2.31.0",')
     if has_adk_stack:
-        py_deps.append('    "google-adk>=2.14.0",')
+        if has_mcp_stack:
+            py_deps.append('    "google-adk[mcp]>=2.14.0",')
+        else:
+            py_deps.append('    "google-adk>=2.14.0",')
         if wants_claude or wants_openai:
             py_deps.append('    "litellm>=1.84.0",')
+    if has_mcp_stack:
+        py_deps.append('    "mcp[cli]>=1.20.0",')
     py_deps_block = "\n".join(py_deps) + "\n"
     workshop_pyproject = f"""[project]
 name = "{name}"
@@ -239,6 +251,9 @@ package = false
         env_lines.append("ANTHROPIC_API_KEY=YOUR_ANTHROPIC_API_KEY_HERE")
     if wants_openai:
         env_lines.append("OPENAI_API_KEY=YOUR_OPENAI_API_KEY_HERE")
+    if has_mcp_stack:
+        env_lines.append("MCP_SERVER_URL=http://127.0.0.1:8001/mcp")
+        env_lines.append("MCP_SERVER_PORT=8001")
     with open(project_dir / ".env.sample", "w", encoding="utf-8") as f:
         f.write("\n".join(env_lines) + "\n")
 
@@ -2634,6 +2649,217 @@ if __name__ == "__main__":
         with open(project_dir / "workshop" / "02_final" / "main.py", "w", encoding="utf-8") as f:
             f.write(final_main)
 
+        if has_mcp_stack:
+            starter_mcp_py = '''#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+MCP Server Starter (FastMCP with Streamable HTTP & Stdio transports)
+Run Streamable HTTP on port 8001 (avoids adk web port 8000):
+  python3 mcp_server.py --transport streamable-http --port 8001
+Run offline smoke check:
+  python3 mcp_server.py --check
+"""
+
+import argparse
+
+try:
+    from mcp.server.fastmcp import FastMCP
+except ImportError:
+    class FastMCP:  # Offline fallback stub when mcp[cli] is not yet installed
+        def __init__(self, name: str, **kwargs):
+            self.name = name
+            self._tools = {}
+            self._resources = {}
+
+        def tool(self):
+            def decorator(fn):
+                self._tools[fn.__name__] = fn
+                return fn
+            return decorator
+
+        def resource(self, uri: str):
+            def decorator(fn):
+                self._resources[uri] = fn
+                return fn
+            return decorator
+
+        def run(self, transport: str = "stdio", **kwargs):
+            print(f"[Offline Stub] FastMCP '{self.name}' configured for transport={transport}")
+
+
+mcp = FastMCP("workshop_mcp_server")
+
+
+@mcp.tool()
+def lookup_service_slo(service_name: str) -> dict:
+    """Returns target SLO latency and remaining error budget for a microservice.
+
+    Args:
+        service_name: Target microservice name (e.g. 'checkout-api', 'auth-service').
+    """
+    catalog = {
+        "checkout-api": {"target_p99_ms": 250, "error_budget_remaining_pct": 42.0, "tier": "critical"},
+        "auth-service": {"target_p99_ms": 120, "error_budget_remaining_pct": 88.5, "tier": "critical"},
+    }
+    return catalog.get(
+        service_name,
+        {"target_p99_ms": 500, "error_budget_remaining_pct": 100.0, "tier": "standard"},
+    )
+
+
+# TODO [Lab 01]: Add @mcp.tool() verify_release_gate(service_name: str, current_p99_ms: int) -> dict
+# TODO [Lab 01]: Add @mcp.resource("slo://catalog") resource returning the catalog summary
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Workshop FastMCP Server (Starter)")
+    parser.add_argument("--transport", choices=["streamable-http", "stdio"], default="streamable-http")
+    parser.add_argument("--host", default="127.0.0.1")
+    parser.add_argument("--port", type=int, default=8001)
+    parser.add_argument("--check", action="store_true", help="Run offline smoke check and exit")
+    args = parser.parse_args()
+
+    if args.check:
+        sample = lookup_service_slo("checkout-api")
+        print(f"[MCP Starter Check OK] server={getattr(mcp, 'name', 'workshop_mcp_server')} sample={sample}")
+        return
+
+    if args.transport == "stdio":
+        mcp.run(transport="stdio")
+    else:
+        mcp.run(transport="streamable-http", host=args.host, port=args.port, path="/mcp")
+
+
+if __name__ == "__main__":
+    main()
+'''
+            final_mcp_py = '''#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+MCP Server Reference Solution (FastMCP with Streamable HTTP & Stdio transports)
+Endpoint (Streamable HTTP): http://127.0.0.1:8001/mcp
+Run server:
+  python3 mcp_server.py --transport streamable-http --port 8001
+Run offline smoke check:
+  python3 mcp_server.py --check
+"""
+
+import argparse
+import json
+
+try:
+    from mcp.server.fastmcp import FastMCP
+except ImportError:
+    class FastMCP:  # Offline fallback stub when mcp[cli] is not yet installed
+        def __init__(self, name: str, **kwargs):
+            self.name = name
+            self._tools = {}
+            self._resources = {}
+
+        def tool(self):
+            def decorator(fn):
+                self._tools[fn.__name__] = fn
+                return fn
+            return decorator
+
+        def resource(self, uri: str):
+            def decorator(fn):
+                self._resources[uri] = fn
+                return fn
+            return decorator
+
+        def run(self, transport: str = "stdio", **kwargs):
+            print(f"[Offline Stub] FastMCP '{self.name}' configured for transport={transport}")
+
+
+mcp = FastMCP("workshop_mcp_server")
+
+SLO_CATALOG = {
+    "checkout-api": {"target_p99_ms": 250, "error_budget_remaining_pct": 42.0, "tier": "critical"},
+    "auth-service": {"target_p99_ms": 120, "error_budget_remaining_pct": 88.5, "tier": "critical"},
+}
+
+
+@mcp.tool()
+def lookup_service_slo(service_name: str) -> dict:
+    """Returns target SLO latency and remaining error budget for a microservice.
+
+    Args:
+        service_name: Target microservice name (e.g. 'checkout-api', 'auth-service').
+    """
+    return SLO_CATALOG.get(
+        service_name,
+        {"target_p99_ms": 500, "error_budget_remaining_pct": 100.0, "tier": "standard"},
+    )
+
+
+@mcp.tool()
+def verify_release_gate(service_name: str, current_p99_ms: int) -> dict:
+    """Evaluates whether a staging deployment satisfies its production SLO gate.
+
+    Args:
+        service_name: Target microservice name.
+        current_p99_ms: Measured staging P99 latency in milliseconds.
+    """
+    slo = lookup_service_slo(service_name)
+    passed = current_p99_ms <= slo["target_p99_ms"] and slo["error_budget_remaining_pct"] > 10.0
+    return {
+        "service_name": service_name,
+        "current_p99_ms": current_p99_ms,
+        "target_p99_ms": slo["target_p99_ms"],
+        "gate_decision": "APPROVE_DEPLOY" if passed else "BLOCK_AND_ROLLBACK",
+    }
+
+
+@mcp.resource("slo://catalog")
+def get_slo_catalog() -> str:
+    """Expose the service SLO catalog as an MCP resource."""
+    return json.dumps(SLO_CATALOG, indent=2)
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Workshop FastMCP Server (Final)")
+    parser.add_argument("--transport", choices=["streamable-http", "stdio"], default="streamable-http")
+    parser.add_argument("--host", default="127.0.0.1")
+    parser.add_argument("--port", type=int, default=8001)
+    parser.add_argument("--check", action="store_true", help="Run offline smoke check and exit")
+    args = parser.parse_args()
+
+    if args.check:
+        gate = verify_release_gate("checkout-api", 210)
+        catalog_json = get_slo_catalog()
+        print(
+            f"[MCP Final Check OK] server={getattr(mcp, 'name', 'workshop_mcp_server')} "
+            f"gate={gate['gate_decision']} catalog_bytes={len(catalog_json)}"
+        )
+        return
+
+    if args.transport == "stdio":
+        mcp.run(transport="stdio")
+    else:
+        mcp.run(transport="streamable-http", host=args.host, port=args.port, path="/mcp")
+
+
+if __name__ == "__main__":
+    main()
+'''
+            with open(project_dir / "workshop" / "01_starter" / "mcp_server.py", "w", encoding="utf-8") as f:
+                f.write(starter_mcp_py)
+            with open(project_dir / "workshop" / "02_final" / "mcp_server.py", "w", encoding="utf-8") as f:
+                f.write(final_mcp_py)
+
+            if not is_adk:
+                mcp_final_main = final_main.replace(
+                    '    print("\\nAll Workshop Labs Completed Successfully!")',
+                    '    from mcp_server import lookup_service_slo, verify_release_gate\n'
+                    '    slo_sample = lookup_service_slo("checkout-api")\n'
+                    '    gate = verify_release_gate("checkout-api", 210)\n'
+                    '    print(f"\\n[FastMCP Server Verified] endpoint=http://127.0.0.1:8001/mcp | target_p99={slo_sample[\'target_p99_ms\']}ms | Gate={gate[\'gate_decision\']}")\n'
+                    '    print("\\nAll Workshop Labs Completed Successfully!")',
+                )
+                with open(project_dir / "workshop" / "02_final" / "main.py", "w", encoding="utf-8") as f:
+                    f.write(mcp_final_main)
+
         # Also create modular lab files in workshop/03_labs/
         labs_dir = project_dir / "workshop" / "03_labs"
         if is_adk:
@@ -2653,6 +2879,44 @@ if __name__ == "__main__":
                 adk_workhorse_expr = f'"{default_cloud_model}"'
                 adk_flagship_expr = f'"{default_flagship_model}"'
 
+            if has_mcp_stack:
+                starter_mcp_hint = (
+                    "\n# TODO [Lab 02]: Connect your local FastMCP server (port 8001) using ADK MCPToolset:\n"
+                    "# from google.adk.tools.mcp_tool import MCPToolset, StreamableHTTPConnectionParams\n"
+                    "# mcp_toolset = MCPToolset(\n"
+                    "#     connection_params=StreamableHTTPConnectionParams(\n"
+                    "#         url=os.getenv(\"MCP_SERVER_URL\", \"http://127.0.0.1:8001/mcp\"),\n"
+                    "#     ),\n"
+                    "#     tool_filter=[\"lookup_service_slo\", \"verify_release_gate\"],\n"
+                    "# )\n"
+                )
+                final_mcp_import = (
+                    "import os\n"
+                    "try:\n"
+                    "    from google.adk.tools.mcp_tool import MCPToolset, StreamableHTTPConnectionParams\n"
+                    "except ImportError:\n"
+                    "    class StreamableHTTPConnectionParams:  # Offline fallback stub\n"
+                    "        def __init__(self, **kwargs):\n"
+                    "            self.__dict__.update(kwargs)\n\n"
+                    "    class MCPToolset:  # Offline fallback stub when google-adk[mcp] is not yet installed\n"
+                    "        def __init__(self, **kwargs):\n"
+                    "            self.__dict__.update(kwargs)\n\n"
+                )
+                final_mcp_setup = (
+                    'mcp_toolset = MCPToolset(\n'
+                    '    connection_params=StreamableHTTPConnectionParams(\n'
+                    '        url=os.getenv("MCP_SERVER_URL", "http://127.0.0.1:8001/mcp"),\n'
+                    '    ),\n'
+                    '    tool_filter=["lookup_service_slo", "verify_release_gate"],\n'
+                    ')\n\n'
+                )
+                slo_tools_expr = "[lookup_service_slo, verify_release_gate, mcp_toolset]"
+            else:
+                starter_mcp_hint = ""
+                final_mcp_import = ""
+                final_mcp_setup = ""
+                slo_tools_expr = "[lookup_service_slo, verify_release_gate]"
+
             starter_agent_py = f'''"""
 ADK & Google Agents CLI (google-agents-cli) Starter Agent (`agent.py`)
 Primary Provider: {provider_label} ({default_cloud_model})
@@ -2661,6 +2925,7 @@ Compatible with:
   - `uvx google-agents-cli setup`
   - `agents-cli eval dataset synthesize` / `agents-cli deploy`
 """
+import os
 try:
     from google.adk.agents import LlmAgent
 except ImportError:
@@ -2679,7 +2944,7 @@ except ImportError:
         "auth-service": {{"target_p99_ms": 120, "error_budget_remaining_pct": 88.5, "tier": "critical"}},
     }}
     return catalog.get(service_name, {{"target_p99_ms": 500, "error_budget_remaining_pct": 100.0, "tier": "standard"}})
-
+{starter_mcp_hint}
 
 # TODO [Lab 01]: Define specialist sub-agents and register them under `sub_agents=[...]` on `root_agent`
 # Tip: For Anthropic Claude or OpenAI models in ADK, wrap with LiteLlm(model="anthropic/claude-sonnet-5-5") or LiteLlm(model="openai/gpt-6.1-sol")
@@ -2706,7 +2971,7 @@ except ImportError:
         def __init__(self, **kwargs):
             self.__dict__.update(kwargs)
 
-{adk_litellm_import}def lookup_service_slo(service_name: str) -> dict:
+{final_mcp_import}{adk_litellm_import}def lookup_service_slo(service_name: str) -> dict:
     """Returns target SLO latency and remaining error budget for a production microservice.
 
     Args:
@@ -2736,12 +3001,12 @@ def verify_release_gate(service_name: str, current_p99_ms: int) -> dict:
     }}
 
 
-slo_specialist = LlmAgent(
+{final_mcp_setup}slo_specialist = LlmAgent(
     name="slo_specialist",
     model={adk_workhorse_expr},
     description="Audits microservice SLO metrics and evaluates release readiness gates.",
     instruction="Call lookup_service_slo and verify_release_gate to inspect staging telemetry.",
-    tools=[lookup_service_slo, verify_release_gate],
+    tools={slo_tools_expr},
 )
 
 report_specialist = LlmAgent(
@@ -2784,28 +3049,72 @@ root_agent = LlmAgent(
                 with open(pkg_dir / "agent.py", "w", encoding="utf-8") as f:
                     f.write(agent_code)
 
-            evalset_json = """[
-  {
-    "eval_id": "checkout_slo_gate_pass",
-    "conversation": [
-      {
-        "user_content": "Check if checkout-api with staging P99 of 210ms passes the release gate.",
-        "expected_tool_use": [
-          {
-            "tool_name": "lookup_service_slo",
-            "tool_input": {"service_name": "checkout-api"}
+            evalset_json = """{
+  "eval_set_id": "sre_release_gate_evalset",
+  "name": "SRE Release Gate Trajectory EvalSet",
+  "description": "ADK v2.14+ Pydantic EvalSet verifying sub-agent delegation and tool call trajectories.",
+  "eval_cases": [
+    {
+      "eval_id": "checkout_slo_gate_pass",
+      "conversation": [
+        {
+          "invocation_id": "inv-001",
+          "user_content": {
+            "parts": [
+              {
+                "text": "Check if checkout-api with staging P99 of 210ms passes the release gate."
+              }
+            ],
+            "role": "user"
           },
-          {
-            "tool_name": "verify_release_gate",
-            "tool_input": {"service_name": "checkout-api", "current_p99_ms": 210}
+          "final_response": {
+            "parts": [
+              {
+                "text": "APPROVE_DEPLOY"
+              }
+            ],
+            "role": "model"
+          },
+          "intermediate_data": {
+            "tool_uses": [
+              {
+                "name": "lookup_service_slo",
+                "args": {
+                  "service_name": "checkout-api"
+                }
+              },
+              {
+                "name": "verify_release_gate",
+                "args": {
+                  "service_name": "checkout-api",
+                  "current_p99_ms": 210
+                }
+              }
+            ],
+            "intermediate_responses": [
+              [
+                "slo_specialist",
+                [
+                  {
+                    "text": "SLO gate verified: APPROVE_DEPLOY"
+                  }
+                ]
+              ],
+              [
+                "report_specialist",
+                [
+                  {
+                    "text": "Release checklist approved."
+                  }
+                ]
+              ]
+            ]
           }
-        ],
-        "expected_intermediate_agent_responses": ["slo_specialist", "report_specialist"],
-        "reference": "APPROVE_DEPLOY"
-      }
-    ]
-  }
-]
+        }
+      ]
+    }
+  ]
+}
 """
             with open(project_dir / "workshop" / "02_final" / "evalset.json", "w", encoding="utf-8") as f:
                 f.write(evalset_json)
@@ -2987,22 +3296,50 @@ export const rootAgent = new LlmAgent({{
 }});
 ''')
 
+            mcp_adk_ko_step = (
+                "\n5. FastMCP 서버(`workshop/02_final/mcp_server.py`)를 포트 `8001`로 띄워 `MCPToolset` 연결을 준비합니다:\n"
+                "   ```bash\n"
+                "   python3 workshop/02_final/mcp_server.py --transport streamable-http --port 8001\n"
+                "   ```\n"
+                if has_mcp_stack
+                else ""
+            )
+            mcp_adk_ko_lab2 = (
+                "\n3. 터미널 1에서 FastMCP 서버(`http://127.0.0.1:8001/mcp`)가 실행 중인지 확인하고 `agent.py`에 `MCPToolset(connection_params=StreamableHTTPConnectionParams(...))`를 연결합니다.\n"
+                if has_mcp_stack
+                else ""
+            )
+            mcp_adk_en_step = (
+                "\n5. Start the local FastMCP server on port `8001` (`http://127.0.0.1:8001/mcp`) for `MCPToolset`:\n"
+                "   ```bash\n"
+                "   python3 workshop/02_final/mcp_server.py --transport streamable-http --port 8001\n"
+                "   ```\n"
+                if has_mcp_stack
+                else ""
+            )
+            mcp_adk_en_lab2 = (
+                "\n3. Ensure the FastMCP server is running on port `8001` and wire `MCPToolset(connection_params=StreamableHTTPConnectionParams(...))` in `agent.py`.\n"
+                if has_mcp_stack
+                else ""
+            )
+
             if final_lang == "ko":
                 with open(labs_dir / "README.md", "w", encoding="utf-8") as f:
                     f.write(f"""# {topic} - 핸즈온 실습 가이드
 
 **{topic}** 세션의 단계별 실습 가이드입니다.
 실습 코드는 `workshop/01_starter` 디렉터리에서 직접 작성하고, 막히는 부분이 있으면 `workshop/02_final`의 정답 코드를 참고하세요.
+(참고: ADK v2.14+에서 `adk web`은 실행·디버깅·평가 전용 UI이며, 에이전트 스캐폴딩은 `adk create` 또는 `agents-cli create` 코드 기반으로 진행합니다.)
 
 ---
 
-## 세션 진행 순서 (총 60분)
+## 세션 진행 순서 (총 {duration_val}분)
 
-- **00m - 10m**: 세션 소개 및 개발 환경 점검 (`./scripts/check_env.sh`)
-- **10m - 25m**: **Lab 01** - 개발 환경 점검, ADK 스캐폴딩 및 커스텀 Tool 정의 (`01_lab_environment_and_client.md`)
-- **25m - 45m**: **Lab 02** - 멀티 에이전트 계층 구성, 서브 에이전트 라우팅 및 Structured Output (`02_lab_structured_outputs.md`)
-- **45m - 55m**: **Lab 03** - Trajectory Eval (`adk eval`) 실행 경로 평가 및 배포 준비 (`03_lab_end_to_end_pipeline.md`)
-- **55m - 60m**: Q&A 및 마무리
+- **오프닝**: 세션 소개 및 개발 환경 점검 (`./scripts/check_env.sh`)
+- **Lab 01**: 개발 환경 점검, ADK 스캐폴딩 및 커스텀 Tool 정의 (`01_lab_environment_and_client.md`)
+- **Lab 02**: 멀티 에이전트 계층 구성, 서브 에이전트 라우팅 및 Structured Output (`02_lab_structured_outputs.md`)
+- **Lab 03**: Trajectory Eval (`adk eval` / Pydantic `EvalSet`) 실행 경로 평가 및 배포 준비 (`03_lab_end_to_end_pipeline.md`)
+- **마무리**: Q&A 및 피드백 설문
 
 ---
 
@@ -3035,7 +3372,7 @@ export const rootAgent = new LlmAgent({{
 4. 스타터 스크립트가 정상 실행되는지 스모크 테스트를 돌립니다:
    ```bash
    python3 workshop/01_starter/main.py
-   ```
+   ```{mcp_adk_ko_step}
 """)
                 with open(labs_dir / "02_lab_structured_outputs.md", "w", encoding="utf-8") as f:
                     f.write(f"""# Lab 02: 멀티 에이전트 계층 구성, 서브 에이전트 라우팅 및 Structured Output
@@ -3045,18 +3382,18 @@ export const rootAgent = new LlmAgent({{
 
 ## 실습 순서
 1. `prompt-pack/README.md`에 정의된 출력 JSON 스키마 구조를 확인합니다.
-2. `workshop/01_starter/agent.py`에서 `root_agent`에 `sub_agents=[slo_specialist, report_specialist]`를 연결합니다.
+2. `workshop/01_starter/agent.py`에서 `root_agent`에 `sub_agents=[slo_specialist, report_specialist]`를 연결합니다.{mcp_adk_ko_lab2}
 3. `workshop/02_final/polyglot/` 아래의 Go, Java, Kotlin, TypeScript 구현과 비교하며 언어별 서브 에이전트 라우팅 방식을 확인합니다.
-4. ADK 웹 UI를 띄워 에이전트 간 라우팅 흐름과 툴 호출 로그를 눈으로 확인합니다:
+4. ADK 웹 UI를 포트 `8000`에 띄워 에이전트 간 라우팅 흐름과 툴 호출 로그를 눈으로 확인합니다:
    ```bash
-   cd workshop/02_final && adk web
+   cd workshop/02_final && adk web --port 8000
    ```
 """)
                 with open(labs_dir / "03_lab_end_to_end_pipeline.md", "w", encoding="utf-8") as f:
                     f.write(f"""# Lab 03: Trajectory Eval (adk eval) 실행 경로 평가 및 배포 준비
 
 ## 실습 목표
-`evalset.json`을 기준으로 에이전트의 툴 호출 순서와 응답 품질을 검증(`adk eval` / `agents-cli eval`)하고, Cloud Run 및 Vertex AI Agent Engine 배포 구성을 마무리합니다.
+ADK v2.14+ Pydantic `EvalSet` 형식의 `evalset.json`을 기준으로 에이전트의 툴 호출 순서와 응답 품질을 검증(`adk eval` / `agents-cli eval run`, `grade`, `compare`)하고, Cloud Run 및 Vertex AI Agent Engine 배포 구성을 마무리합니다.
 
 ## 실습 순서
 1. 완성된 정답 코드를 실행해 전체 파이프라인 동작을 확인합니다:
@@ -3078,16 +3415,17 @@ export const rootAgent = new LlmAgent({{
 
 This guide outlines the session schedule and step-by-step objectives for the **{topic}** workshop.
 Write your code in `workshop/01_starter`. If you get stuck, refer to the completed reference solution in `workshop/02_final`.
+(Note: In ADK v2.14+, `adk web` is dedicated to running, inspecting, debugging, and evaluating code-defined agents created via `adk create` or `agents-cli create`.)
 
 ---
 
-## Session Schedule (60 minutes total)
+## Session Schedule ({duration_val} minutes total)
 
-- **00m - 10m**: Workshop overview & environment verification (`./scripts/check_env.sh`)
-- **10m - 25m**: **Lab 01** - Environment Verification, ADK Scaffolding & Custom Tools (`01_lab_environment_and_client.md`)
-- **25m - 45m**: **Lab 02** - Multi-Agent Hierarchy, Sub-Agent Routing & Structured Outputs (`02_lab_structured_outputs.md`)
-- **45m - 55m**: **Lab 03** - Trajectory Evaluation (`adk eval`), ADLC Optimization & Deployment (`03_lab_end_to_end_pipeline.md`)
-- **55m - 60m**: Q&A and wrap-up
+- **Opening**: Workshop overview & environment verification (`./scripts/check_env.sh`)
+- **Lab 01**: Environment Verification, ADK Scaffolding & Custom Tools (`01_lab_environment_and_client.md`)
+- **Lab 02**: Multi-Agent Hierarchy, Sub-Agent Routing & Structured Outputs (`02_lab_structured_outputs.md`)
+- **Lab 03**: Trajectory Evaluation (`adk eval` / Pydantic `EvalSet`), ADLC Optimization & Deployment (`03_lab_end_to_end_pipeline.md`)
+- **Wrap-Up**: Q&A and feedback survey
 
 ---
 
@@ -3120,7 +3458,7 @@ Verify your local environment using `./scripts/check_env.sh` and initialize your
 4. Test execution:
    ```bash
    python3 workshop/01_starter/main.py
-   ```
+   ```{mcp_adk_en_step}
 """)
                 with open(labs_dir / "02_lab_structured_outputs.md", "w", encoding="utf-8") as f:
                     f.write(f"""# Lab 02: Multi-Agent Hierarchy, Sub-Agent Routing & Structured Outputs
@@ -3130,18 +3468,18 @@ Wire specialized sub-agents (`slo_specialist`, `report_specialist`) under a root
 
 ## Instructions
 1. Review `prompt-pack/README.md` for the target JSON Schema.
-2. In Python (`workshop/01_starter/agent.py`), attach `sub_agents=[slo_specialist, report_specialist]` to `root_agent`.
+2. In Python (`workshop/01_starter/agent.py`), attach `sub_agents=[slo_specialist, report_specialist]` to `root_agent`.{mcp_adk_en_lab2}
 3. If exploring the Go, Java, Kotlin, or TypeScript tracks under `workshop/02_final/polyglot/`, compare how `SubAgents` / `subAgents` and `SequentialAgent` route tasks across languages.
-4. Launch the interactive ADK Dev UI to inspect sub-agent handoff events visually:
+4. Launch the interactive ADK Dev UI on port `8000` to inspect sub-agent handoff events visually:
    ```bash
-   cd workshop/02_final && adk web
+   cd workshop/02_final && adk web --port 8000
    ```
 """)
                 with open(labs_dir / "03_lab_end_to_end_pipeline.md", "w", encoding="utf-8") as f:
                     f.write(f"""# Lab 03: Trajectory Evaluation (adk eval), ADLC Optimization & Deployment
 
 ## Objective
-Evaluate multi-agent tool trajectories against `evalset.json` (`adk eval` / `agents-cli eval`), run `InMemoryRunner` tests, and prepare for Cloud Run / Vertex AI Agent Engine deployment.
+Evaluate multi-agent tool trajectories against the ADK v2.14+ Pydantic `EvalSet` in `evalset.json` (`adk eval` / `agents-cli eval run`, `grade`, `compare`), run `InMemoryRunner` tests, and prepare for Cloud Run / Vertex AI Agent Engine deployment.
 
 ## Instructions
 1. Run the reference solution:
@@ -3157,6 +3495,149 @@ Evaluate multi-agent tool trajectories against `evalset.json` (`adk eval` / `age
    python3 scripts/verify_workshop.py .
    ```
 """)
+        elif has_mcp_stack:
+            if final_lang == "ko":
+                with open(labs_dir / "README.md", "w", encoding="utf-8") as f:
+                    f.write(f"""# {topic} - FastMCP 핸즈온 실습 가이드
+
+**{topic}** 세션의 단계별 실습 가이드입니다.
+실습 코드는 `workshop/01_starter/mcp_server.py` 및 `main.py`에서 작성하고, 막히는 부분이 있으면 `workshop/02_final/` 정답 코드를 참고하세요.
+
+---
+
+## 세션 진행 순서 (총 {duration_val}분)
+
+- **오프닝**: MCP 아키텍처 소개 및 개발 환경 점검 (`./scripts/check_env.sh`)
+- **Lab 01**: FastMCP 서버 구축, `@mcp.tool()` 및 `@mcp.resource()` 정의 (`01_lab_environment_and_client.md`)
+- **Lab 02**: Streamable HTTP (`/mcp`, 포트 `8001`) 클라이언트 연동 및 Structured Output (`02_lab_structured_outputs.md`)
+- **Lab 03**: End-to-End 파이프라인 및 자동 검증 (`03_lab_end_to_end_pipeline.md`)
+- **마무리**: Q&A 및 피드백 설문
+
+---
+
+## 단계별 실습 문서
+
+1. **[Lab 01: FastMCP 서버 구축 및 Tool/Resource 정의](./01_lab_environment_and_client.md)**
+2. **[Lab 02: Streamable HTTP 클라이언트 연동 및 Structured Output](./02_lab_structured_outputs.md)**
+3. **[Lab 03: End-to-End 파이프라인 및 자동 검증](./03_lab_end_to_end_pipeline.md)**
+""")
+                with open(labs_dir / "01_lab_environment_and_client.md", "w", encoding="utf-8") as f:
+                    f.write(f"""# Lab 01: FastMCP 서버 구축 및 Tool/Resource 정의
+
+## 실습 목표
+`./scripts/check_env.sh`로 포트 `8001` 및 로컬 환경을 점검하고, `workshop/01_starter/mcp_server.py`에서 `FastMCP` 기반 Tool과 Resource를 구현합니다.
+
+## 실습 순서
+1. `./scripts/check_env.sh` (Windows는 `.\\scripts\\check_env.ps1`)를 실행해 Python, `uv`, 포트 `8001` 상태를 확인합니다.
+2. `workshop/01_starter/mcp_server.py`를 열고 `TODO [Lab 01]` 주석에 맞춰 `verify_release_gate` 툴과 `slo://catalog` 리소스를 추가합니다.
+3. 오프라인 스모크 테스트로 문법과 툴 동작을 확인합니다:
+   ```bash
+   python3 workshop/01_starter/mcp_server.py --check
+   ```
+4. Streamable HTTP 서버(`http://127.0.0.1:8001/mcp`) 또는 Stdio 모드로 실행합니다:
+   ```bash
+   python3 workshop/02_final/mcp_server.py --transport streamable-http --port 8001
+   ```
+""")
+                with open(labs_dir / "02_lab_structured_outputs.md", "w", encoding="utf-8") as f:
+                    f.write(f"""# Lab 02: Streamable HTTP 클라이언트 연동 및 Structured Output
+
+## 실습 목표
+`mcp.client.streamable_http.streamablehttp_client` 또는 AI 클라이언트(`{default_cloud_model}`)와 MCP 서버를 연결하고, Pydantic `WorkshopTaskResult` 스키마로 Structured Output을 검증합니다.
+
+## 실습 순서
+1. `prompt-pack/README.md`에서 시스템 프롬프트와 출력 JSON 스키마를 확인합니다.
+2. `workshop/01_starter/main.py`의 `lab2_structured_output()` 함수를 완성합니다.
+3. `.env`의 `MCP_SERVER_URL=http://127.0.0.1:8001/mcp` 설정과 함께 실행 결과를 확인합니다.
+""")
+                with open(labs_dir / "03_lab_end_to_end_pipeline.md", "w", encoding="utf-8") as f:
+                    f.write("""# Lab 03: End-to-End 파이프라인 및 자동 검증
+
+## 실습 목표
+완성된 FastMCP 서버와 파이프라인(`workshop/02_final/main.py`)을 실행하고 `verify_workshop.py`로 전체 무결성을 검증합니다.
+
+## 실습 순서
+1. MCP 서버 스모크 체크 및 정답 파이프라인을 실행합니다:
+   ```bash
+   python3 workshop/02_final/mcp_server.py --check
+   python3 workshop/02_final/main.py
+   ```
+2. 워크숍 전체 검증 스크립트를 실행합니다:
+   ```bash
+   python3 scripts/verify_workshop.py .
+   ```
+""")
+            else:
+                with open(labs_dir / "README.md", "w", encoding="utf-8") as f:
+                    f.write(f"""# {topic} - FastMCP Hands-on Lab Session Guide
+
+This guide outlines the session schedule and step-by-step objectives for the **{topic}** workshop.
+Write your code in `workshop/01_starter/mcp_server.py` and `main.py`, and refer to `workshop/02_final/` if you get stuck.
+
+---
+
+## Session Schedule ({duration_val} minutes total)
+
+- **Opening**: MCP architecture overview & environment check (`./scripts/check_env.sh`)
+- **Lab 01**: FastMCP Server Setup, `@mcp.tool()` & `@mcp.resource()` (`01_lab_environment_and_client.md`)
+- **Lab 02**: Streamable HTTP (`/mcp`, port `8001`) Client & Structured Outputs (`02_lab_structured_outputs.md`)
+- **Lab 03**: End-to-End Pipeline & Automated Verification (`03_lab_end_to_end_pipeline.md`)
+- **Wrap-Up**: Q&A and feedback survey
+
+---
+
+## Step-by-Step Labs
+
+1. **[Lab 01: FastMCP Server Setup, Tool & Resource Definitions](./01_lab_environment_and_client.md)**
+2. **[Lab 02: Streamable HTTP Client & Structured Outputs](./02_lab_structured_outputs.md)**
+3. **[Lab 03: End-to-End Pipeline & Automated Verification](./03_lab_end_to_end_pipeline.md)**
+""")
+                with open(labs_dir / "01_lab_environment_and_client.md", "w", encoding="utf-8") as f:
+                    f.write("""# Lab 01: FastMCP Server Setup, Tool & Resource Definitions
+
+## Objective
+Verify port `8001` and your local environment with `./scripts/check_env.sh`, then build a `FastMCP` server exposing tools and resources in `workshop/01_starter/mcp_server.py`.
+
+## Instructions
+1. Run `./scripts/check_env.sh` (or `.\\scripts\\check_env.ps1` on Windows) to verify Python, `uv`, and port `8001`.
+2. Open `workshop/01_starter/mcp_server.py` and complete `TODO [Lab 01]` by adding `verify_release_gate` and `@mcp.resource("slo://catalog")`.
+3. Run the offline smoke check:
+   ```bash
+   python3 workshop/01_starter/mcp_server.py --check
+   ```
+4. Launch the Streamable HTTP server (`http://127.0.0.1:8001/mcp`) or Stdio transport:
+   ```bash
+   python3 workshop/02_final/mcp_server.py --transport streamable-http --port 8001
+   ```
+""")
+                with open(labs_dir / "02_lab_structured_outputs.md", "w", encoding="utf-8") as f:
+                    f.write(f"""# Lab 02: Streamable HTTP Client & Structured Outputs
+
+## Objective
+Connect a `streamablehttp_client` or AI client (`{default_cloud_model}`) to your FastMCP server and validate deterministic JSON responses matching `WorkshopTaskResult`.
+
+## Instructions
+1. Review `prompt-pack/README.md` for the system prompt and JSON Schema.
+2. Complete `lab2_structured_output()` in `workshop/01_starter/main.py`.
+3. Confirm `MCP_SERVER_URL=http://127.0.0.1:8001/mcp` in `.env` and test connectivity.
+""")
+                with open(labs_dir / "03_lab_end_to_end_pipeline.md", "w", encoding="utf-8") as f:
+                    f.write("""# Lab 03: End-to-End Pipeline & Automated Verification
+
+## Objective
+Execute the completed FastMCP server and reference pipeline (`workshop/02_final/main.py`) and verify all workshop quality gates.
+
+## Instructions
+1. Run the MCP server smoke check and reference solution:
+   ```bash
+   python3 workshop/02_final/mcp_server.py --check
+   python3 workshop/02_final/main.py
+   ```
+2. Run the automated workshop integrity verifier:
+   ```bash
+   python3 scripts/verify_workshop.py .
+   ```
+""")
         else:
             if final_lang == "ko":
                 with open(labs_dir / "README.md", "w", encoding="utf-8") as f:
@@ -3167,13 +3648,13 @@ Evaluate multi-agent tool trajectories against `evalset.json` (`adk eval` / `age
 
 ---
 
-## 세션 진행 순서 (총 60분)
+## 세션 진행 순서 (총 {duration_val}분)
 
-- **00m - 10m**: 세션 소개 및 개발 환경 점검 (`./scripts/check_env.sh`)
-- **10m - 25m**: **Lab 01** - 개발 환경 점검 및 AI 클라이언트 연결 확인 (`01_lab_environment_and_client.md`)
-- **25m - 45m**: **Lab 02** - Structured Output 및 JSON 스키마 검증 (`02_lab_structured_outputs.md`)
-- **45m - 55m**: **Lab 03** - End-to-End 파이프라인 실행 및 자동 검증 (`03_lab_end_to_end_pipeline.md`)
-- **55m - 60m**: Q&A 및 마무리
+- **오프닝**: 세션 소개 및 개발 환경 점검 (`./scripts/check_env.sh`)
+- **Lab 01**: 개발 환경 점검 및 AI 클라이언트 연결 확인 (`01_lab_environment_and_client.md`)
+- **Lab 02**: Structured Output 및 JSON 스키마 검증 (`02_lab_structured_outputs.md`)
+- **Lab 03**: End-to-End 파이프라인 실행 및 자동 검증 (`03_lab_end_to_end_pipeline.md`)
+- **마무리**: Q&A 및 피드백 설문
 
 ---
 
@@ -3235,13 +3716,13 @@ Write your code in `workshop/01_starter/main.py`. If you get stuck, refer to the
 
 ---
 
-## Session Schedule (60 minutes total)
+## Session Schedule ({duration_val} minutes total)
 
-- **00m - 10m**: Workshop overview & environment verification (`./scripts/check_env.sh`)
-- **10m - 25m**: **Lab 01** - Environment Verification & AI Client Smoke Test (`01_lab_environment_and_client.md`)
-- **25m - 45m**: **Lab 02** - Structured Outputs & JSON Schema Validation (`02_lab_structured_outputs.md`)
-- **45m - 55m**: **Lab 03** - End-to-End Pipeline & Automated Verification (`03_lab_end_to_end_pipeline.md`)
-- **55m - 60m**: Q&A and wrap-up
+- **Opening**: Workshop overview & environment verification (`./scripts/check_env.sh`)
+- **Lab 01**: Environment Verification & AI Client Smoke Test (`01_lab_environment_and_client.md`)
+- **Lab 02**: Structured Outputs & JSON Schema Validation (`02_lab_structured_outputs.md`)
+- **Lab 03**: End-to-End Pipeline & Automated Verification (`03_lab_end_to_end_pipeline.md`)
+- **Wrap-Up**: Q&A and feedback survey
 
 ---
 

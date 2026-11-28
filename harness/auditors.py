@@ -300,10 +300,17 @@ def audit_compatibility(stack_str: str, target_dir: str = None):
         })
     if any(k in stack for k in ["adk", "google-adk"]):
         issues.append({
-            "tool": "Google Agent Development Kit (ADK & adk web)",
-            "target": "Port 8000 Conflict & Multi-Agent Delegation Loops",
-            "risk": "Local port 8000 collisions prevent 'adk web' / 'adk api_server' startup; missing 'root_agent' symbol in agent.py breaks discovery.",
-            "fallback": "Ensure top-level orchestrator is named 'root_agent' in agent.py, use 'adk web --port 8080' on port conflict, and assign gemini-4-hydrogen (or gemini-3.8-flash) to sub_agents."
+            "tool": "Google Agent Development Kit (ADK >= 2.14.0 & adk web)",
+            "target": "Port 8000 Conflict, Visual Builder Removal, Enum Tool Args & App Naming",
+            "risk": "Local port 8000 collisions prevent 'adk web' / 'adk api_server' startup; missing 'root_agent' symbol breaks discovery; ADK v2.14+ removed the interactive visual agent builder in adk web, passes Enum members (not raw strings) to Enum-typed tool args, requires Pydantic EvalSet/EvalCase schema in evalset.json, and enforces ^[a-zA-Z][a-zA-Z0-9_-]*$ app names.",
+            "fallback": "Ensure top-level orchestrator is named 'root_agent' in agent.py (using code-first 'adk create' or 'agents-cli create'), use 'adk web --port 8080' on port conflict, use Pydantic EvalSet JSON with optional --eval_storage_uri, and assign gemini-4-hydrogen (or gemini-4-neon) to sub_agents."
+        })
+    if any(k in stack for k in ["mcp", "fastmcp"]):
+        issues.append({
+            "tool": "Model Context Protocol (MCP Python SDK / FastMCP & ADK MCPToolset)",
+            "target": "Port 8000 Collision, Legacy SSE Deprecation & Corporate Firewall npx Blocks",
+            "risk": "FastMCP defaults to port 8000 which collides with 'adk web'; legacy SSE transport is superseded by Streamable HTTP (/mcp); external npx stdio MCP servers fail behind corporate proxies or offline venue WiFi.",
+            "fallback": "Run local FastMCP server on port 8001 (--transport streamable-http --port 8001, endpoint http://127.0.0.1:8001/mcp), install 'google-adk[mcp]>=2.14.0' and 'mcp[cli]>=1.20.0', and wire StreamableHTTPConnectionParams (or StdioConnectionParams for local Python subprocesses)."
         })
     if any(k in stack for k in ["agents-cli", "google-agents-cli"]):
         issues.append({

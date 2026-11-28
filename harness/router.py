@@ -347,6 +347,12 @@ def parse_natural_prompt(prompt: str) -> dict:
         stack_items.append("mlx")
     if "live api" in lower or "라이브 api" in lower or "gemini-live" in lower or "실시간 음성" in lower:
         stack_items.append("gemini-live")
+    has_mcp = (
+        _has_ascii_kw("mcp|fastmcp|mcptoolset")
+        or any(k in lower for k in ["mcp 서버", "mcp서버", "모델 컨텍스트 프로토콜", "model context protocol"])
+    )
+    if has_mcp:
+        stack_items.append("mcp")
 
     seen_stack = []
     for s in stack_items:
@@ -430,7 +436,7 @@ def parse_natural_prompt(prompt: str) -> dict:
         "the", "and", "or", "in", "to", "of", "a", "an", "hour", "hr", "min", "minute", "minutes",
         "latest", "new", "model", "models", "python", "claude", "anthropic", "openai", "gpt",
         "chatgpt", "gemini", "gemma", "gemma4", "embeddinggemma", "translategemma", "functiongemma",
-        "medgemma", "shieldgemma", "google", "adk", "flutter", "android", "genui", "a2ui",
+        "medgemma", "shieldgemma", "google", "adk", "mcp", "fastmcp", "flutter", "android", "genui", "a2ui",
         "sonnet", "opus", "fable", "haiku", "sol", "astra", "terra", "luna", "carbon", "neon", "hydrogen", "argon",
     }
     ascii_tokens = re.findall(r"[a-zA-Z][a-zA-Z0-9]{2,}", lower)

@@ -113,12 +113,21 @@ if ($androidCmd) {
     Write-Host "[OK] Google Android CLI found." -ForegroundColor Green
 }
 
-# 9. Check Google ADK CLI & Google Agents CLI
+# 9. Check Google ADK CLI, Google Agents CLI & MCP Port 8001
 if (Get-Command adk -ErrorAction SilentlyContinue) {
     Write-Host "[OK] Google ADK CLI (adk) found." -ForegroundColor Green
 }
 if (Get-Command agents-cli -ErrorAction SilentlyContinue) {
     Write-Host "[OK] Google Agents CLI (agents-cli) found." -ForegroundColor Green
+}
+if ($WorkshopStack -contains "mcp" -or $WorkshopStack -contains "fastmcp") {
+    $port8001Busy = Get-NetTCPConnection -LocalPort 8001 -State Listen -ErrorAction SilentlyContinue
+    if ($port8001Busy) {
+        Write-Host "[WARN] Port 8001 is currently in use (MCP Streamable HTTP default; pass --port 8002 if needed)." -ForegroundColor Yellow
+        $WarnCount++
+    } else {
+        Write-Host "[OK] Port 8001: available for MCP Streamable HTTP server (/mcp)" -ForegroundColor Green
+    }
 }
 
 # 10. Check Go

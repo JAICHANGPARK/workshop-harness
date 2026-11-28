@@ -77,10 +77,15 @@ agents-cli eval run --agent ./sreswarm-agent --dataset ./evals/golden_dataset.js
 # Step 3: Grade trajectories and final responses using LLM-as-a-Judge rubrics
 agents-cli eval grade --results ./evals/latest_run.json
 
-# Step 4: Analyze failure clusters and auto-optimize system instructions
+# Step 4: Compare evaluation runs & optimize system instructions
+agents-cli eval compare --baseline ./evals/baseline_run.json --candidate ./evals/latest_run.json
 agents-cli eval analyze --results ./evals/latest_run.json
 agents-cli eval optimize --agent ./sreswarm-agent --results ./evals/latest_run.json
 ```
+
+> **ADK v2.14+ & `agents-cli` Compatibility Notes**:
+> - **App Naming**: Agent and app names must match `^[a-zA-Z][a-zA-Z0-9_-]*$` (no spaces or leading digits).
+> - **`adk web` Builder Removed**: Create/edit agents programmatically via `agents-cli create` or `adk create`; `adk web` is strictly for running, inspecting, debugging, and evaluating agents.
 
 ### 4. Managed Deployment, Publishing & Observability (`deploy` / `publish`)
 ```bash

@@ -312,7 +312,8 @@ def generate_facilitator_kit(
 | `API key not found` / `401 Unauthorized` | `.env` 미생성 또는 미로딩 | `cp .env.sample .env` 후 키 입력, `set -a && source .env && set +a` |
 | `429 Too Many Requests` (Rate Limit) | 공용 IP 동시 호출 / 무료 티어 한도 | 2초 대기 후 재시도, 또는 `gemini-4-hydrogen` / 로컬 Ollama(`{default_local_model}`) 전환 |
 | `403 Permission Denied` / `Quota Exceeded` | 유료 모델 Billing 미등록 | 크레딧 코드 등록 또는 무료 티어/로컬 모델로 전환 |
-| `Address already in use` (포트 8000 / 11434) | 기존 프로세스 점유 | ADK는 `adk web --port 8080`, Ollama는 이미 실행 중이므로 재실행 불필요 |
+| `Address already in use` (포트 8000 / 8001 / 11434) | 기존 프로세스 점유 | ADK는 `adk web --port 8080`, MCP 서버는 포트 `8001`(`--port 8001`), Ollama는 재실행 불필요 |
+| `MCP connection refused` / `google-adk[mcp]` 누락 | MCP 서버 미기동 또는 `[mcp]` extra 미설치 | 터미널 1에서 `python3 workshop/02_final/mcp_server.py --port 8001` 실행, `uv add "google-adk[mcp]"` 설치 및 URL 경로 `/mcp` 확인 |
 | `CUDA OOM` / 노트북 프리징 | 8GB RAM에서 대형 로컬 모델 실행 | `ollama pull gemma4:e2b` 경량 태그 전환 또는 Colab/클라우드 API 사용 |
 | `SSL: CERTIFICATE_VERIFY_FAILED` | 사내 보안 프록시/방화벽 | 개인 모바일 핫스팟 또는 GitHub Codespaces 사용 안내 |
 | `uv: command not found` | 설치 후 PATH 미반영 | 터미널 재시작 또는 `export PATH="$HOME/.local/bin:$PATH"` |
@@ -422,7 +423,8 @@ Thank you for joining! All lab code, slides, and PDF handouts remain available i
 | `API key not found` / `401 Unauthorized` | Missing or unloaded `.env` | `cp .env.sample .env`, add key, run `set -a && source .env && set +a` |
 | `429 Too Many Requests` (Rate Limit) | Shared venue IP burst / free tier | Wait 2s and retry, or switch to `gemini-4-hydrogen` / local Ollama (`{default_local_model}`) |
 | `403 Permission Denied` / `Quota Exceeded` | Paid model without billing enabled | Apply credit code or switch to free-tier / local fallback model |
-| `Address already in use` (8000 / 11434) | Port already bound | Use `adk web --port 8080`; for Ollama, service is already running |
+| `Address already in use` (8000 / 8001 / 11434) | Port already bound | Use `adk web --port 8080`, run MCP server on port `8001` (`--port 8001`); for Ollama, service is already running |
+| `MCP connection refused` / missing `google-adk[mcp]` | MCP server stopped or `[mcp]` extra missing | Start `python3 workshop/02_final/mcp_server.py --port 8001` in terminal 1, install `uv add "google-adk[mcp]"`, and verify `/mcp` path |
 | `CUDA OOM` / laptop freeze | Large local model on 8GB RAM | Switch to `ollama pull gemma4:e2b` or cloud API / Colab |
 | `SSL: CERTIFICATE_VERIFY_FAILED` | Corporate firewall / proxy | Switch to mobile hotspot or GitHub Codespaces |
 | `uv: command not found` | PATH not refreshed | Restart shell or run `export PATH="$HOME/.local/bin:$PATH"` |
@@ -492,9 +494,18 @@ cd ../.. && python3 scripts/verify_workshop.py .
         post_create = "curl -LsSf https://astral.sh/uv/install.sh | sh && export PATH=\"$HOME/.local/bin:$PATH\" && uv sync"
         extensions = ["ms-python.python", "charliermarsh.ruff"]
 
+    has_mcp = any(k in stack for k in ["mcp", "fastmcp"])
     forward_ports = [8000] if is_adk else []
+    if has_mcp:
+        forward_ports.append(8001)
     if any(k in stack for k in ["ollama", "gemma", "embeddinggemma"]):
         forward_ports.append(11434)
+
+    remote_env = {
+        primary_api_key_env: f"${{localEnv:{primary_api_key_env}}}",
+    }
+    if has_mcp:
+        remote_env["MCP_SERVER_URL"] = "http://127.0.0.1:8001/mcp"
 
     devcontainer_cfg = {
         "name": f"{name} Workshop",
@@ -506,9 +517,7 @@ cd ../.. && python3 scripts/verify_workshop.py .
                 "extensions": extensions,
             }
         },
-        "remoteEnv": {
-            primary_api_key_env: f"${{localEnv:{primary_api_key_env}}}",
-        },
+        "remoteEnv": remote_env,
     }
     (devcontainer_dir / "devcontainer.json").write_text(
         json.dumps(devcontainer_cfg, indent=2) + "\n",

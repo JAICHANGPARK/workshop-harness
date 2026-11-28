@@ -190,6 +190,17 @@ def test_code_execution(target_dir: Path):
                 print(f"❌ workshop/{stage} Android Gradle check: FAILED (empty app/build.gradle.kts)")
                 passed = False
 
+    # Verify MCP FastMCP server modules if present
+    for stage in ["01_starter", "02_final"]:
+        mcp_py = target_dir / "workshop" / stage / "mcp_server.py"
+        if mcp_py.exists():
+            res = subprocess.run([sys.executable, str(mcp_py), "--check"], capture_output=True, text=True)
+            if res.returncode == 0:
+                print(f"✅ workshop/{stage}/mcp_server.py --check: PASSED")
+            else:
+                print(f"❌ workshop/{stage}/mcp_server.py --check: FAILED ({res.stderr.strip()})")
+                passed = False
+
     # Verify ADK agent.py modules if present
     for stage in ["01_starter", "02_final"]:
         agent_py = target_dir / "workshop" / stage / "agent.py"
@@ -208,15 +219,23 @@ def test_code_execution(target_dir: Path):
                 print(f"❌ workshop/{stage}/agent.py root_agent check: FAILED ({res.stderr.strip()})")
                 passed = False
 
-    # Verify evalset.json if present
+    # Verify evalset.json if present (ADK v2.14+ Pydantic EvalSet dict or legacy non-empty list)
     evalset = target_dir / "workshop" / "02_final" / "evalset.json"
     if evalset.exists():
         try:
             data = json.loads(evalset.read_text(encoding="utf-8"))
-            if isinstance(data, list) and len(data) > 0:
-                print("✅ workshop/02_final/evalset.json schema check: PASSED")
+            is_modern_evalset = (
+                isinstance(data, dict)
+                and bool(data.get("eval_set_id"))
+                and isinstance(data.get("eval_cases"), list)
+                and len(data["eval_cases"]) > 0
+            )
+            is_legacy_list = isinstance(data, list) and len(data) > 0
+            if is_modern_evalset or is_legacy_list:
+                schema_kind = "ADK v2.14+ EvalSet" if is_modern_evalset else "legacy list"
+                print(f"✅ workshop/02_final/evalset.json schema check ({schema_kind}): PASSED")
             else:
-                print("❌ workshop/02_final/evalset.json schema check: FAILED (Empty evalset)")
+                print("❌ workshop/02_final/evalset.json schema check: FAILED (Empty or invalid evalset)")
                 passed = False
         except Exception as exc:
             print(f"❌ workshop/02_final/evalset.json JSON check: FAILED ({exc})")
