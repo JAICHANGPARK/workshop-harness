@@ -67,6 +67,10 @@ def main():
     prompt_parser.add_argument("--model", default=None, help="Optional AI model override")
     prompt_parser.add_argument("--lang", default=None, help="Optional documentation language override (en, ko, ja, zh)")
     prompt_parser.add_argument("--duration", type=int, default=None, help="Optional session duration in minutes (e.g. 45, 60, 90, 120, 180)")
+    prompt_parser.add_argument("--facilitator", default=None, help="Facilitator / speaker name")
+    prompt_parser.add_argument("--event", dest="event_name", default=None, help="Event name (e.g. 'Build with AI Seoul 2026')")
+    prompt_parser.add_argument("--repo", default=None, help="GitHub repository slug (e.g. 'ORG/workshop-repo')")
+    prompt_parser.add_argument("--survey-url", dest="survey_url", default=None, help="Post-session feedback survey URL")
     prompt_parser.add_argument("--init-only", action="store_true", help="Only scaffold repository without PDF/Colab/Slides build")
 
     # init command
@@ -78,6 +82,10 @@ def main():
     init_parser.add_argument("--model", default=None, help="Primary AI model tag (e.g. gemini-4-hydrogen, gemini-4-neon, claude-sonnet-5-5, gpt-6.1-sol)")
     init_parser.add_argument("--lang", default=None, help="Documentation language override (en, ko, ja, zh)")
     init_parser.add_argument("--duration", type=int, default=None, help="Session duration in minutes (default: 60)")
+    init_parser.add_argument("--facilitator", default=None, help="Facilitator / speaker name")
+    init_parser.add_argument("--event", dest="event_name", default=None, help="Event name (e.g. 'Build with AI Seoul 2026')")
+    init_parser.add_argument("--repo", default=None, help="GitHub repository slug (e.g. 'ORG/workshop-repo')")
+    init_parser.add_argument("--survey-url", dest="survey_url", default=None, help="Post-session feedback survey URL")
     init_parser.add_argument("--dir", "--target", dest="dir", default=None, help="Target parent directory")
 
     # generate-all (One-Click Full Orchestration)
@@ -89,6 +97,10 @@ def main():
     gen_all_parser.add_argument("--model", default=None, help="Primary AI model tag (e.g. gemini-4-hydrogen, gemini-4-neon, claude-sonnet-5-5, gpt-6.1-sol)")
     gen_all_parser.add_argument("--lang", default=None, help="Documentation language override (en, ko, ja, zh)")
     gen_all_parser.add_argument("--duration", type=int, default=None, help="Session duration in minutes (default: 60)")
+    gen_all_parser.add_argument("--facilitator", default=None, help="Facilitator / speaker name")
+    gen_all_parser.add_argument("--event", dest="event_name", default=None, help="Event name (e.g. 'Build with AI Seoul 2026')")
+    gen_all_parser.add_argument("--repo", default=None, help="GitHub repository slug (e.g. 'ORG/workshop-repo')")
+    gen_all_parser.add_argument("--survey-url", dest="survey_url", default=None, help="Post-session feedback survey URL")
     gen_all_parser.add_argument("--dir", "--target", dest="dir", default=None, help="Target parent directory")
 
     # list-models command
@@ -166,6 +178,10 @@ def main():
             model_override=args.model,
             lang_override=args.lang,
             duration_override=args.duration,
+            facilitator=args.facilitator,
+            event_name=args.event_name,
+            repo=args.repo,
+            survey_url=args.survey_url,
         )
     elif args.command == "init":
         if args.prompt:
@@ -178,6 +194,10 @@ def main():
                 model_override=args.model,
                 lang_override=args.lang,
                 duration_override=args.duration,
+                facilitator=args.facilitator,
+                event_name=args.event_name,
+                repo=args.repo,
+                survey_url=args.survey_url,
             )
         else:
             if not args.name and args.topic:
@@ -197,6 +217,10 @@ def main():
                 args.model,
                 lang=args.lang,
                 duration_minutes=args.duration or 60,
+                facilitator=args.facilitator,
+                event_name=args.event_name,
+                repo=args.repo,
+                survey_url=args.survey_url,
             )
     elif args.command == "generate-all":
         if args.prompt:
@@ -209,6 +233,10 @@ def main():
                 model_override=args.model,
                 lang_override=args.lang,
                 duration_override=args.duration,
+                facilitator=args.facilitator,
+                event_name=args.event_name,
+                repo=args.repo,
+                survey_url=args.survey_url,
             )
         else:
             if not args.name and args.topic:
@@ -228,6 +256,10 @@ def main():
                 args.model,
                 lang=args.lang,
                 duration_minutes=args.duration or 60,
+                facilitator=args.facilitator,
+                event_name=args.event_name,
+                repo=args.repo,
+                survey_url=args.survey_url,
             )
     elif args.command == "list-models":
         list_models(args.provider)

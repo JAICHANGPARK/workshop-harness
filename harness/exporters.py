@@ -136,6 +136,10 @@ def generate_all(
     model_name: str = None,
     lang: str = None,
     duration_minutes: int = 60,
+    facilitator: str = None,
+    event_name: str = None,
+    repo: str = None,
+    survey_url: str = None,
 ):
     if not stack_str:
         inferred = parse_natural_prompt(topic or name or "")
@@ -156,7 +160,19 @@ def generate_all(
     ensure_uv_dependencies()
 
     # 1. Scaffolding Structure
-    proj_dir = init_workshop(name, topic, target_dir, stack_str, model_name, lang=lang, duration_minutes=duration_minutes)
+    proj_dir = init_workshop(
+        name,
+        topic,
+        target_dir,
+        stack_str,
+        model_name,
+        lang=lang,
+        duration_minutes=duration_minutes,
+        facilitator=facilitator,
+        event_name=event_name,
+        repo=repo,
+        survey_url=survey_url,
+    )
 
     # 2. Audit Cross-Architecture Compatibility
     print("\n[Step 2/9] Auditing Cross-Architecture Compatibility...")
@@ -212,6 +228,10 @@ def generate_from_prompt(
     model_override: str = None,
     lang_override: str = None,
     duration_override: int = None,
+    facilitator: str = None,
+    event_name: str = None,
+    repo: str = None,
+    survey_url: str = None,
 ) -> Path:
     """Zero-config natural language prompt entrypoint: infers name, topic, stack, lang, duration, and 2026 model."""
     parsed = parse_natural_prompt(prompt)
@@ -235,8 +255,28 @@ def generate_from_prompt(
 
     if init_only:
         return init_workshop(
-            final_name, final_topic, target_dir, final_stack, final_model, lang=final_lang, duration_minutes=final_duration
+            final_name,
+            final_topic,
+            target_dir,
+            final_stack,
+            final_model,
+            lang=final_lang,
+            duration_minutes=final_duration,
+            facilitator=facilitator,
+            event_name=event_name,
+            repo=repo,
+            survey_url=survey_url,
         )
     return generate_all(
-        final_name, final_topic, final_stack, target_dir, final_model, lang=final_lang, duration_minutes=final_duration
+        final_name,
+        final_topic,
+        final_stack,
+        target_dir,
+        final_model,
+        lang=final_lang,
+        duration_minutes=final_duration,
+        facilitator=facilitator,
+        event_name=event_name,
+        repo=repo,
+        survey_url=survey_url,
     )

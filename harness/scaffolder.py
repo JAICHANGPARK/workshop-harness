@@ -10,7 +10,7 @@ import shutil
 from pathlib import Path
 
 from .auditors import audit_typography
-from .facilitator import generate_facilitator_kit, render_runbook
+from .facilitator import build_session_timeline, generate_facilitator_kit, render_runbook
 from .registry import MODEL_REGISTRY, TEMPLATES_DIR
 from .router import _resolve_provider_config, detect_prompt_language, parse_natural_prompt
 
@@ -23,6 +23,10 @@ def init_workshop(
     model_name: str = None,
     lang: str = None,
     duration_minutes: int = 60,
+    facilitator: str = None,
+    event_name: str = None,
+    repo: str = None,
+    survey_url: str = None,
 ):
     raw_path = Path(target_dir) / name if target_dir else Path(name)
     project_dir = raw_path if raw_path.is_absolute() else (Path.cwd() / raw_path)
@@ -178,17 +182,29 @@ package = false
     (project_dir / "pyproject.toml").write_text(workshop_pyproject, encoding="utf-8")
 
     # Write canonical workshop.json manifest (Single Source of Truth for auditors, exporters, and day-of scripts)
+    duration_val = int(duration_minutes or 60)
+    resolved_event = event_name or "Hands-on AI Workshop"
+    resolved_facilitator = facilitator or ("리드 진행자" if final_lang == "ko" else "Workshop Lead Facilitator")
+    resolved_repo = repo or f"YOUR_ORG/{name}"
+    resolved_survey = survey_url or "https://forms.gle/YOUR_SURVEY_ID"
+
     workshop_manifest = {
-        "schema_version": "1.0",
+        "schema_version": "1.1",
         "name": name,
         "topic": topic,
         "lang": final_lang,
         "stack": stack,
-        "duration_minutes": int(duration_minutes or 60),
+        "duration_minutes": duration_val,
         "primary_provider": primary_provider,
         "provider_label": provider_label,
         "primary_api_key_env": primary_api_key_env,
         "requires_python": requires_python,
+        "event": {
+            "event_name": resolved_event,
+            "facilitator": resolved_facilitator,
+            "repo": resolved_repo,
+            "survey_url": resolved_survey,
+        },
         "models": {
             "cloud": default_cloud_model,
             "flagship": default_flagship_model,
@@ -202,6 +218,7 @@ package = false
             "final_dir": "workshop/02_final",
             "labs_dir": "workshop/03_labs",
             "pdf": f"output/pdf/{name}-prep-guide.pdf",
+            "facilitator_pdf": f"output/pdf/{name}-facilitator-kit.pdf",
             "colab_dir": "output/colab",
             "codelab_dir": "output/open-codelabs",
             "slides_dir": "output/slides",
@@ -212,7 +229,6 @@ package = false
         encoding="utf-8",
     )
 
-    duration_val = int(duration_minutes or 60)
     runbook_md = render_runbook(
         name=name,
         topic=topic,
@@ -225,10 +241,14 @@ package = false
         default_local_embedding_model=default_local_embedding_model,
         duration_minutes=duration_val,
         lang=final_lang,
+        facilitator=resolved_facilitator,
+        event_name=resolved_event,
+        repo=resolved_repo,
+        survey_url=resolved_survey,
     )
     (project_dir / "RUNBOOK.md").write_text(runbook_md, encoding="utf-8")
 
-    # Generate Facilitator Kit (EVENT_COMMS.md, TA_PLAYBOOK.md, SPEAKER_CHEATSHEET.md) & .devcontainer/devcontainer.json
+    # Generate Facilitator Kit (EVENT_COMMS, TA_PLAYBOOK, SPEAKER_CHEATSHEET, VENUE_CHECKLIST, ROOM_SIGNAGE) & .devcontainer
     generate_facilitator_kit(
         project_dir=project_dir,
         name=name,
@@ -241,6 +261,10 @@ package = false
         default_local_model=default_local_model,
         duration_minutes=duration_val,
         lang=final_lang,
+        facilitator=resolved_facilitator,
+        event_name=resolved_event,
+        repo=resolved_repo,
+        survey_url=resolved_survey,
     )
 
     # 4. Create .env.sample, .gitignore, Intel Mac fallback guide & ELI5 cheat sheet
@@ -735,7 +759,7 @@ This repository contains pre-event preparation documents and hands-on lab code f
 ├── workshop.json                 # Canonical workshop manifest (stack, models, lang, duration)
 ├── pyproject.toml                # Astral uv dependency file
 ├── docs/                        # Detailed topic docs, facilitator kit & review reports
-│   ├── facilitator/             # Event comms, TA 1-page playbook & speaker cheatsheet
+│   ├── facilitator/             # Event comms, TA playbook, cheatsheet, venue checklist & room signage
 │   ├── 00-architecture-compatibility-matrix.md
 │   └── 00-persona-loop-review-report.md
 ├── workshop/                    # Day-of hands-on labs
@@ -2862,6 +2886,10 @@ if __name__ == "__main__":
 
         # Also create modular lab files in workshop/03_labs/
         labs_dir = project_dir / "workshop" / "03_labs"
+        timeline_blocks = build_session_timeline(duration_val)
+        t_range = {b["key"]: f"{b['start']:02d}m - {b['end']:02d}m" for b in timeline_blocks}
+        break_line_ko = f"- **휴식 ({t_range['break']})**: 환경 복구 및 중간 점검\n" if "break" in t_range else ""
+        break_line_en = f"- **Break ({t_range['break']})**: Catch-up & mid-session environment check\n" if "break" in t_range else ""
         if is_adk:
             if primary_provider in ("anthropic", "openai"):
                 adk_litellm_import = (
@@ -3335,11 +3363,11 @@ export const rootAgent = new LlmAgent({{
 
 ## 세션 진행 순서 (총 {duration_val}분)
 
-- **오프닝**: 세션 소개 및 개발 환경 점검 (`./scripts/check_env.sh`)
-- **Lab 01**: 개발 환경 점검, ADK 스캐폴딩 및 커스텀 Tool 정의 (`01_lab_environment_and_client.md`)
-- **Lab 02**: 멀티 에이전트 계층 구성, 서브 에이전트 라우팅 및 Structured Output (`02_lab_structured_outputs.md`)
-- **Lab 03**: Trajectory Eval (`adk eval` / Pydantic `EvalSet`) 실행 경로 평가 및 배포 준비 (`03_lab_end_to_end_pipeline.md`)
-- **마무리**: Q&A 및 피드백 설문
+- **오프닝 ({t_range['opening']})**: 세션 소개 및 개발 환경 점검 (`./scripts/check_env.sh`)
+- **Lab 01 ({t_range['lab1']})**: 개발 환경 점검, ADK 스캐폴딩 및 커스텀 Tool 정의 (`01_lab_environment_and_client.md`)
+- **Lab 02 ({t_range['lab2']})**: 멀티 에이전트 계층 구성, 서브 에이전트 라우팅 및 Structured Output (`02_lab_structured_outputs.md`)
+{break_line_ko}- **Lab 03 ({t_range['lab3']})**: Trajectory Eval (`adk eval` / Pydantic `EvalSet`) 실행 경로 평가 및 배포 준비 (`03_lab_end_to_end_pipeline.md`)
+- **마무리 ({t_range['qa']})**: Q&A 및 피드백 설문
 
 ---
 
@@ -3373,6 +3401,12 @@ export const rootAgent = new LlmAgent({{
    ```bash
    python3 workshop/01_starter/main.py
    ```{mcp_adk_ko_step}
+
+## 예상 출력 결과
+- `check_env.sh` 실행 후 `[PASS]` 또는 `[OK]`가 출력되고, `main.py`에서 스타터 에이전트 초기화 메시지가 에러 없이 표시됩니다.
+
+## 막혔을 때 바로 합류하기 (Checkpoint)
+- 로컬 환경 설정이 3분 이상 막히면 GitHub Codespaces(`.devcontainer/`) 또는 `workshop/02_final/main.py`로 바로 합류하세요.
 """)
                 with open(labs_dir / "02_lab_structured_outputs.md", "w", encoding="utf-8") as f:
                     f.write(f"""# Lab 02: 멀티 에이전트 계층 구성, 서브 에이전트 라우팅 및 Structured Output
@@ -3388,6 +3422,12 @@ export const rootAgent = new LlmAgent({{
    ```bash
    cd workshop/02_final && adk web --port 8000
    ```
+
+## 예상 출력 결과
+- `adk web` UI 또는 에이전트 실행 결과에서 `slo_specialist` -> `report_specialist` 라우팅 및 `APPROVE_DEPLOY` 판정이 확인됩니다.
+
+## 먼저 끝낸 참가자를 위한 챌린지 (Bonus)
+- `current_p99_ms=320`처럼 SLO 임계치를 초과하는 입력을 넣어 `BLOCK_AND_ROLLBACK` 분기가 정상 동작하는지 테스트해 보세요.
 """)
                 with open(labs_dir / "03_lab_end_to_end_pipeline.md", "w", encoding="utf-8") as f:
                     f.write(f"""# Lab 03: Trajectory Eval (adk eval) 실행 경로 평가 및 배포 준비
@@ -3408,6 +3448,12 @@ ADK v2.14+ Pydantic `EvalSet` 형식의 `evalset.json`을 기준으로 에이전
    ```bash
    python3 scripts/verify_workshop.py .
    ```
+
+## 예상 출력 결과
+- `verify_workshop.py` 실행 시 `All Workshop Harness Integrity Tests PASSED!` 메시지가 출력됩니다.
+
+## 먼저 끝낸 참가자를 위한 챌린지 (Bonus)
+- `workshop/02_final/evalset.json`에 신규 `eval_cases` 항목을 1개 추가해 실패 케이스(`BLOCK_AND_ROLLBACK`)도 평가 세트에 포함해 보세요.
 """)
             else:
                 with open(labs_dir / "README.md", "w", encoding="utf-8") as f:
@@ -3421,11 +3467,11 @@ Write your code in `workshop/01_starter`. If you get stuck, refer to the complet
 
 ## Session Schedule ({duration_val} minutes total)
 
-- **Opening**: Workshop overview & environment verification (`./scripts/check_env.sh`)
-- **Lab 01**: Environment Verification, ADK Scaffolding & Custom Tools (`01_lab_environment_and_client.md`)
-- **Lab 02**: Multi-Agent Hierarchy, Sub-Agent Routing & Structured Outputs (`02_lab_structured_outputs.md`)
-- **Lab 03**: Trajectory Evaluation (`adk eval` / Pydantic `EvalSet`), ADLC Optimization & Deployment (`03_lab_end_to_end_pipeline.md`)
-- **Wrap-Up**: Q&A and feedback survey
+- **Opening ({t_range['opening']})**: Workshop overview & environment verification (`./scripts/check_env.sh`)
+- **Lab 01 ({t_range['lab1']})**: Environment Verification, ADK Scaffolding & Custom Tools (`01_lab_environment_and_client.md`)
+- **Lab 02 ({t_range['lab2']})**: Multi-Agent Hierarchy, Sub-Agent Routing & Structured Outputs (`02_lab_structured_outputs.md`)
+{break_line_en}- **Lab 03 ({t_range['lab3']})**: Trajectory Evaluation (`adk eval` / Pydantic `EvalSet`), ADLC Optimization & Deployment (`03_lab_end_to_end_pipeline.md`)
+- **Wrap-Up ({t_range['qa']})**: Q&A and feedback survey
 
 ---
 
@@ -3459,6 +3505,12 @@ Verify your local environment using `./scripts/check_env.sh` and initialize your
    ```bash
    python3 workshop/01_starter/main.py
    ```{mcp_adk_en_step}
+
+## Expected Output
+- `./scripts/check_env.sh` reports `[PASS]`/`[OK]` and `workshop/01_starter/main.py` prints the starter agent check without errors.
+
+## Checkpoint Recovery
+- If local setup takes more than 3 minutes, switch to GitHub Codespaces (`.devcontainer/`) or jump to `workshop/02_final/main.py`.
 """)
                 with open(labs_dir / "02_lab_structured_outputs.md", "w", encoding="utf-8") as f:
                     f.write(f"""# Lab 02: Multi-Agent Hierarchy, Sub-Agent Routing & Structured Outputs
@@ -3474,6 +3526,12 @@ Wire specialized sub-agents (`slo_specialist`, `report_specialist`) under a root
    ```bash
    cd workshop/02_final && adk web --port 8000
    ```
+
+## Expected Output
+- The ADK Dev UI traces delegation from `root_agent` to `slo_specialist` and `report_specialist` and outputs `APPROVE_DEPLOY`.
+
+## Bonus Challenge (Fast Finishers)
+- Test a degraded latency input (`current_p99_ms=320`) and verify the gate returns `BLOCK_AND_ROLLBACK`.
 """)
                 with open(labs_dir / "03_lab_end_to_end_pipeline.md", "w", encoding="utf-8") as f:
                     f.write(f"""# Lab 03: Trajectory Evaluation (adk eval), ADLC Optimization & Deployment
@@ -3494,6 +3552,12 @@ Evaluate multi-agent tool trajectories against the ADK v2.14+ Pydantic `EvalSet`
    ```bash
    python3 scripts/verify_workshop.py .
    ```
+
+## Expected Output
+- `verify_workshop.py` prints `All Workshop Harness Integrity Tests PASSED!`.
+
+## Bonus Challenge (Fast Finishers)
+- Add a second `eval_cases` entry to `workshop/02_final/evalset.json` covering the `BLOCK_AND_ROLLBACK` scenario.
 """)
         elif has_mcp_stack:
             if final_lang == "ko":
@@ -3507,11 +3571,11 @@ Evaluate multi-agent tool trajectories against the ADK v2.14+ Pydantic `EvalSet`
 
 ## 세션 진행 순서 (총 {duration_val}분)
 
-- **오프닝**: MCP 아키텍처 소개 및 개발 환경 점검 (`./scripts/check_env.sh`)
-- **Lab 01**: FastMCP 서버 구축, `@mcp.tool()` 및 `@mcp.resource()` 정의 (`01_lab_environment_and_client.md`)
-- **Lab 02**: Streamable HTTP (`/mcp`, 포트 `8001`) 클라이언트 연동 및 Structured Output (`02_lab_structured_outputs.md`)
-- **Lab 03**: End-to-End 파이프라인 및 자동 검증 (`03_lab_end_to_end_pipeline.md`)
-- **마무리**: Q&A 및 피드백 설문
+- **오프닝 ({t_range['opening']})**: MCP 아키텍처 소개 및 개발 환경 점검 (`./scripts/check_env.sh`)
+- **Lab 01 ({t_range['lab1']})**: FastMCP 서버 구축, `@mcp.tool()` 및 `@mcp.resource()` 정의 (`01_lab_environment_and_client.md`)
+- **Lab 02 ({t_range['lab2']})**: Streamable HTTP (`/mcp`, 포트 `8001`) 클라이언트 연동 및 Structured Output (`02_lab_structured_outputs.md`)
+{break_line_ko}- **Lab 03 ({t_range['lab3']})**: End-to-End 파이프라인 및 자동 검증 (`03_lab_end_to_end_pipeline.md`)
+- **마무리 ({t_range['qa']})**: Q&A 및 피드백 설문
 
 ---
 
@@ -3538,6 +3602,12 @@ Evaluate multi-agent tool trajectories against the ADK v2.14+ Pydantic `EvalSet`
    ```bash
    python3 workshop/02_final/mcp_server.py --transport streamable-http --port 8001
    ```
+
+## 예상 출력 결과
+- `--check` 실행 시 `[MCP Starter Check OK]`가 출력되고, HTTP 서버 기동 시 `http://127.0.0.1:8001/mcp` 엔드포인트가 활성화됩니다.
+
+## 막혔을 때 바로 합류하기 (Checkpoint)
+- 포트 충돌이나 패키지 설치 지연 시 `--port 8002`로 우회하거나 `workshop/02_final/mcp_server.py`를 바로 실행하세요.
 """)
                 with open(labs_dir / "02_lab_structured_outputs.md", "w", encoding="utf-8") as f:
                     f.write(f"""# Lab 02: Streamable HTTP 클라이언트 연동 및 Structured Output
@@ -3549,6 +3619,12 @@ Evaluate multi-agent tool trajectories against the ADK v2.14+ Pydantic `EvalSet`
 1. `prompt-pack/README.md`에서 시스템 프롬프트와 출력 JSON 스키마를 확인합니다.
 2. `workshop/01_starter/main.py`의 `lab2_structured_output()` 함수를 완성합니다.
 3. `.env`의 `MCP_SERVER_URL=http://127.0.0.1:8001/mcp` 설정과 함께 실행 결과를 확인합니다.
+
+## 예상 출력 결과
+- `WorkshopTaskResult` JSON 스키마(`status`, `model_used`, `summary`, `action_items`)가 유효하게 직렬화됩니다.
+
+## 먼저 끝낸 참가자를 위한 챌린지 (Bonus)
+- `verify_release_gate` 툴에 `error_budget_remaining_pct` 기준을 조정해 새로운 정책 룰을 추가해 보세요.
 """)
                 with open(labs_dir / "03_lab_end_to_end_pipeline.md", "w", encoding="utf-8") as f:
                     f.write("""# Lab 03: End-to-End 파이프라인 및 자동 검증
@@ -3566,6 +3642,12 @@ Evaluate multi-agent tool trajectories against the ADK v2.14+ Pydantic `EvalSet`
    ```bash
    python3 scripts/verify_workshop.py .
    ```
+
+## 예상 출력 결과
+- `[FastMCP Server Verified]` 및 `All Workshop Harness Integrity Tests PASSED!` 메시지가 출력됩니다.
+
+## 먼저 끝낸 참가자를 위한 챌린지 (Bonus)
+- `@mcp.resource("slo://catalog/{service_name}")` 동적 리소스 템플릿을 추가해 서비스별 단건 조회를 구현해 보세요.
 """)
             else:
                 with open(labs_dir / "README.md", "w", encoding="utf-8") as f:
@@ -3578,11 +3660,11 @@ Write your code in `workshop/01_starter/mcp_server.py` and `main.py`, and refer 
 
 ## Session Schedule ({duration_val} minutes total)
 
-- **Opening**: MCP architecture overview & environment check (`./scripts/check_env.sh`)
-- **Lab 01**: FastMCP Server Setup, `@mcp.tool()` & `@mcp.resource()` (`01_lab_environment_and_client.md`)
-- **Lab 02**: Streamable HTTP (`/mcp`, port `8001`) Client & Structured Outputs (`02_lab_structured_outputs.md`)
-- **Lab 03**: End-to-End Pipeline & Automated Verification (`03_lab_end_to_end_pipeline.md`)
-- **Wrap-Up**: Q&A and feedback survey
+- **Opening ({t_range['opening']})**: MCP architecture overview & environment check (`./scripts/check_env.sh`)
+- **Lab 01 ({t_range['lab1']})**: FastMCP Server Setup, `@mcp.tool()` & `@mcp.resource()` (`01_lab_environment_and_client.md`)
+- **Lab 02 ({t_range['lab2']})**: Streamable HTTP (`/mcp`, port `8001`) Client & Structured Outputs (`02_lab_structured_outputs.md`)
+{break_line_en}- **Lab 03 ({t_range['lab3']})**: End-to-End Pipeline & Automated Verification (`03_lab_end_to_end_pipeline.md`)
+- **Wrap-Up ({t_range['qa']})**: Q&A and feedback survey
 
 ---
 
@@ -3609,6 +3691,12 @@ Verify port `8001` and your local environment with `./scripts/check_env.sh`, the
    ```bash
    python3 workshop/02_final/mcp_server.py --transport streamable-http --port 8001
    ```
+
+## Expected Output
+- `--check` prints `[MCP Starter Check OK]` and the HTTP server binds `http://127.0.0.1:8001/mcp`.
+
+## Checkpoint Recovery
+- If port `8001` is busy, pass `--port 8002` or run `workshop/02_final/mcp_server.py`.
 """)
                 with open(labs_dir / "02_lab_structured_outputs.md", "w", encoding="utf-8") as f:
                     f.write(f"""# Lab 02: Streamable HTTP Client & Structured Outputs
@@ -3620,6 +3708,12 @@ Connect a `streamablehttp_client` or AI client (`{default_cloud_model}`) to your
 1. Review `prompt-pack/README.md` for the system prompt and JSON Schema.
 2. Complete `lab2_structured_output()` in `workshop/01_starter/main.py`.
 3. Confirm `MCP_SERVER_URL=http://127.0.0.1:8001/mcp` in `.env` and test connectivity.
+
+## Expected Output
+- Valid JSON matching `WorkshopTaskResult` (`status`, `model_used`, `summary`, `action_items`).
+
+## Bonus Challenge (Fast Finishers)
+- Extend `verify_release_gate` to support an optional `max_error_budget_pct` threshold parameter.
 """)
                 with open(labs_dir / "03_lab_end_to_end_pipeline.md", "w", encoding="utf-8") as f:
                     f.write("""# Lab 03: End-to-End Pipeline & Automated Verification
@@ -3637,6 +3731,12 @@ Execute the completed FastMCP server and reference pipeline (`workshop/02_final/
    ```bash
    python3 scripts/verify_workshop.py .
    ```
+
+## Expected Output
+- `[FastMCP Server Verified]` and `All Workshop Harness Integrity Tests PASSED!`.
+
+## Bonus Challenge (Fast Finishers)
+- Add a dynamic `@mcp.resource("slo://catalog/{service_name}")` template for single-service lookups.
 """)
         else:
             if final_lang == "ko":
@@ -3650,11 +3750,11 @@ Execute the completed FastMCP server and reference pipeline (`workshop/02_final/
 
 ## 세션 진행 순서 (총 {duration_val}분)
 
-- **오프닝**: 세션 소개 및 개발 환경 점검 (`./scripts/check_env.sh`)
-- **Lab 01**: 개발 환경 점검 및 AI 클라이언트 연결 확인 (`01_lab_environment_and_client.md`)
-- **Lab 02**: Structured Output 및 JSON 스키마 검증 (`02_lab_structured_outputs.md`)
-- **Lab 03**: End-to-End 파이프라인 실행 및 자동 검증 (`03_lab_end_to_end_pipeline.md`)
-- **마무리**: Q&A 및 피드백 설문
+- **오프닝 ({t_range['opening']})**: 세션 소개 및 개발 환경 점검 (`./scripts/check_env.sh`)
+- **Lab 01 ({t_range['lab1']})**: 개발 환경 점검 및 AI 클라이언트 연결 확인 (`01_lab_environment_and_client.md`)
+- **Lab 02 ({t_range['lab2']})**: Structured Output 및 JSON 스키마 검증 (`02_lab_structured_outputs.md`)
+{break_line_ko}- **Lab 03 ({t_range['lab3']})**: End-to-End 파이프라인 실행 및 자동 검증 (`03_lab_end_to_end_pipeline.md`)
+- **마무리 ({t_range['qa']})**: Q&A 및 피드백 설문
 
 ---
 
@@ -3678,6 +3778,12 @@ Execute the completed FastMCP server and reference pipeline (`workshop/02_final/
    ```bash
    python3 workshop/01_starter/main.py
    ```
+
+## 예상 출력 결과
+- `check_env.sh`가 `[PASS]`를 출력하고, `main.py` 실행 시 모델 연결 또는 오프라인 폴백 응답이 출력됩니다.
+
+## 막혔을 때 바로 합류하기 (Checkpoint)
+- 로컬 환경 세팅이 3분 이상 지연되면 `output/colab/workshop_starter.ipynb` 또는 GitHub Codespaces(`.devcontainer/`)로 즉시 전환하세요.
 """)
                 with open(labs_dir / "02_lab_structured_outputs.md", "w", encoding="utf-8") as f:
                     f.write(f"""# Lab 02: Structured Output 및 JSON 스키마 검증
@@ -3689,6 +3795,12 @@ Pydantic `WorkshopTaskResult` 스키마(`status`, `model_used`, `summary`, `acti
 1. `prompt-pack/README.md`에서 시스템 프롬프트와 출력 JSON 스키마 정의를 확인합니다.
 2. `workshop/01_starter/main.py`의 `lab2_structured_output()` 함수에서 `TODO: [Lab 02 - Exercise]` 부분을 완성합니다.
 3. 마크다운 코드 블록(` ```json `)이 섞이지 않고 스키마에 맞는 순수 JSON으로 직렬화되는지 확인합니다.
+
+## 예상 출력 결과
+- 터미널에 `status`, `model_used`, `summary`, `action_items` 필드를 포함한 유효한 JSON 객체가 출력됩니다.
+
+## 먼저 끝낸 참가자를 위한 챌린지 (Bonus)
+- `WorkshopTaskResult`에 `confidence_score: float` 필드를 추가하고 검증 로직을 확장해 보세요.
 """)
                 with open(labs_dir / "03_lab_end_to_end_pipeline.md", "w", encoding="utf-8") as f:
                     f.write(f"""# Lab 03: End-to-End 파이프라인 실행 및 자동 검증
@@ -3706,6 +3818,12 @@ Pydantic `WorkshopTaskResult` 스키마(`status`, `model_used`, `summary`, `acti
    ```bash
    python3 scripts/verify_workshop.py .
    ```
+
+## 예상 출력 결과
+- `All Workshop Labs Completed Successfully!` 및 `All Workshop Harness Integrity Tests PASSED!`가 출력됩니다.
+
+## 먼저 끝낸 참가자를 위한 챌린지 (Bonus)
+- 클라우드 API 키를 일시적으로 비활성화한 상태에서 로컬 Ollama(`{default_local_model}`) 폴백 경로가 동작하는지 확인해 보세요.
 """)
             else:
                 with open(labs_dir / "README.md", "w", encoding="utf-8") as f:
@@ -3718,11 +3836,11 @@ Write your code in `workshop/01_starter/main.py`. If you get stuck, refer to the
 
 ## Session Schedule ({duration_val} minutes total)
 
-- **Opening**: Workshop overview & environment verification (`./scripts/check_env.sh`)
-- **Lab 01**: Environment Verification & AI Client Smoke Test (`01_lab_environment_and_client.md`)
-- **Lab 02**: Structured Outputs & JSON Schema Validation (`02_lab_structured_outputs.md`)
-- **Lab 03**: End-to-End Pipeline & Automated Verification (`03_lab_end_to_end_pipeline.md`)
-- **Wrap-Up**: Q&A and feedback survey
+- **Opening ({t_range['opening']})**: Workshop overview & environment verification (`./scripts/check_env.sh`)
+- **Lab 01 ({t_range['lab1']})**: Environment Verification & AI Client Smoke Test (`01_lab_environment_and_client.md`)
+- **Lab 02 ({t_range['lab2']})**: Structured Outputs & JSON Schema Validation (`02_lab_structured_outputs.md`)
+{break_line_en}- **Lab 03 ({t_range['lab3']})**: End-to-End Pipeline & Automated Verification (`03_lab_end_to_end_pipeline.md`)
+- **Wrap-Up ({t_range['qa']})**: Q&A and feedback survey
 
 ---
 
@@ -3746,6 +3864,12 @@ Verify your local and cloud development environment using `./scripts/check_env.s
    ```bash
    python3 workshop/01_starter/main.py
    ```
+
+## Expected Output
+- `./scripts/check_env.sh` outputs `[PASS]`, and `workshop/01_starter/main.py` prints either a live model response or the offline placeholder JSON.
+
+## Checkpoint Recovery
+- If local setup takes longer than 3 minutes, open `output/colab/workshop_starter.ipynb` or launch GitHub Codespaces (`.devcontainer/`).
 """)
                 with open(labs_dir / "02_lab_structured_outputs.md", "w", encoding="utf-8") as f:
                     f.write(f"""# Lab 02: Structured Outputs & JSON Schema Validation
@@ -3757,6 +3881,12 @@ Enforce deterministic, type-safe JSON responses matching the `WorkshopTaskResult
 1. Review `prompt-pack/README.md` for the system prompt and target JSON Schema definition.
 2. Open `workshop/01_starter/main.py` and complete `TODO: [Lab 02 - Exercise]` inside `lab2_structured_output()`.
 3. Verify that the output serializes cleanly to JSON without markdown code-fence artifacts.
+
+## Expected Output
+- Clean JSON containing `status`, `model_used`, `summary`, and `action_items`.
+
+## Bonus Challenge (Fast Finishers)
+- Extend `WorkshopTaskResult` with a `confidence_score: float` field and validate range bounds (`0.0 <= score <= 1.0`).
 """)
                 with open(labs_dir / "03_lab_end_to_end_pipeline.md", "w", encoding="utf-8") as f:
                     f.write(f"""# Lab 03: End-to-End Pipeline & Automated Verification
@@ -3774,6 +3904,12 @@ Run the complete reference pipeline in `workshop/02_final/main.py` with automati
    ```bash
    python3 scripts/verify_workshop.py .
    ```
+
+## Expected Output
+- `All Workshop Labs Completed Successfully!` followed by `All Workshop Harness Integrity Tests PASSED!`.
+
+## Bonus Challenge (Fast Finishers)
+- Temporarily unset your cloud API key to verify that the local Ollama (`{default_local_model}`) fallback path works seamlessly.
 """)
 
     audit_typography(str(project_dir), fix=True)
