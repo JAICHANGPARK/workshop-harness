@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
 """
 build_slides.py - Generates presentation slide decks (Marp Markdown, 16:9 PPTX & Standalone Web Presentation HTML)
-for Workshop Harness projects.
+synced with workshop.json (duration, stack, provider, language, event metadata), including presenter timer & speaker notes.
 """
 
-import sys
+import argparse
+import html
+import json
 import os
 import re
-import json
-import html
-import argparse
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 
@@ -23,16 +23,67 @@ def sanitize_no_em_dash(text: str) -> str:
     return text.replace("\u2014", "-")
 
 
+def _build_timeline(duration_minutes: int) -> list:
+    """Calculate proportional session timeline blocks (mirrors harness/facilitator.py:build_session_timeline)."""
+    total = max(30, int(duration_minutes or 60))
+    has_break = total >= 90
+    break_min = 10 if total >= 120 else (5 if has_break else 0)
+    usable = total - break_min
+
+    opening = max(5, round(usable * 0.15))
+    lab1 = max(10, round(usable * 0.25))
+    lab2 = max(15, round(usable * 0.33))
+    qa = max(5, round(usable * 0.10))
+    lab3 = max(5, usable - (opening + lab1 + lab2 + qa))
+
+    blocks = []
+    cur = 0
+    for key, span in [("opening", opening), ("lab1", lab1), ("lab2", lab2)]:
+        blocks.append({"key": key, "start": cur, "end": cur + span, "minutes": span})
+        cur += span
+    if has_break:
+        blocks.append({"key": "break", "start": cur, "end": cur + break_min, "minutes": break_min})
+        cur += break_min
+    for key, span in [("lab3", lab3), ("qa", qa)]:
+        blocks.append({"key": key, "start": cur, "end": cur + span, "minutes": span})
+        cur += span
+    return blocks
+
+
+def _resolve_stack_command(stack: list) -> str:
+    """Return stack-appropriate primary run command for slide code blocks."""
+    stack_set = {s.strip().lower() for s in (stack or []) if s.strip()}
+    is_adk = any(k in stack_set for k in ["adk", "agents-cli", "google-adk", "google-agents-cli"])
+    has_mcp = any(k in stack_set for k in ["mcp", "fastmcp"])
+    is_ts = any(k in stack_set for k in ["typescript", "ts", "node", "javascript"]) and not is_adk
+    is_go = any(k in stack_set for k in ["go", "golang"]) and not is_adk
+    is_flutter = any(k in stack_set for k in ["flutter", "dart", "genui", "a2ui"])
+    is_android = any(k in stack_set for k in ["android", "compose", "jetpack"])
+
+    if is_flutter:
+        return "cd workshop/01_starter && flutter run -d chrome"
+    if is_android:
+        return "cd workshop/01_starter && ./gradlew assembleDebug"
+    if is_ts:
+        return "cd workshop/01_starter && npm install && npm start"
+    if is_go:
+        return "cd workshop/01_starter && go run ."
+    if is_adk:
+        if has_mcp:
+            return "python3 workshop/02_final/mcp_server.py --port 8001 &\ncd workshop/02_final && adk web --port 8000"
+        return "python3 workshop/01_starter/main.py\n# or: cd workshop/02_final && adk web --port 8000"
+    if has_mcp:
+        return "python3 workshop/01_starter/mcp_server.py --check && python3 workshop/01_starter/main.py"
+    return "python3 workshop/01_starter/main.py"
+
+
 def _extract_lab_title_and_summary(lab_markdown: str, idx: int):
     """Extract clean lab title and summary lines without fenced code blocks or broken relative links."""
     lab_title_match = re.search(r"^#{1,2}\s+(.+)$", lab_markdown, re.MULTILINE)
     lab_title = lab_title_match.group(1).strip() if lab_title_match else f"Lab {idx:02d}"
 
-    # Remove the first main heading
     clean_body = re.sub(r"^#{1,2}\s+.+$", "", lab_markdown, count=1, flags=re.MULTILINE)
-    # Remove fenced code blocks so raw code lines do not leak into summary text
     clean_body = re.sub(r"```[\s\S]*?```", "", clean_body)
-    # Convert relative markdown links into inline code references so slides.md in output/slides/ has zero broken relative links
     clean_body = re.sub(r"\[([^\]]+)\]\((?!https?://|mailto:|#)([^)]+)\)", r"**\1** (`\2`)", clean_body)
 
     summary_lines = []
@@ -52,6 +103,39 @@ def _extract_lab_title_and_summary(lab_markdown: str, idx: int):
     return lab_title, summary_lines
 
 
+def _build_troubleshooting_rows(stack: list, api_key_env: str, local_model: str, lang: str) -> list:
+    """Return stack- and provider-aware troubleshooting rows as (symptom, hotfix)."""
+    stack_set = {s.strip().lower() for s in (stack or []) if s.strip()}
+    is_adk = any(k in stack_set for k in ["adk", "agents-cli", "google-adk", "google-agents-cli"])
+    has_mcp = any(k in stack_set for k in ["mcp", "fastmcp"])
+    has_local = any(k in stack_set for k in ["ollama", "gemma", "embeddinggemma", "lmstudio", "mlx"])
+
+    if lang == "ko":
+        rows = [
+            ("API 키 누락 / 401", f"cp .env.sample .env 후 {api_key_env} 입력"),
+            ("429 Rate Limit", f"2초 대기 또는 로컬 Ollama({local_model}) / Colab 전환"),
+        ]
+        if is_adk or has_mcp:
+            rows.append(("포트 8000 / 8001 충돌", "adk web --port 8080 / mcp_server.py --port 8002"))
+        elif has_local:
+            rows.append(("포트 11434 응답 없음", "ollama serve 실행 후 curl localhost:11434/api/version"))
+        else:
+            rows.append(("로컬 설치 지연 / 보안 차단", "GitHub Codespaces (.devcontainer) 또는 Colab 실행"))
+        return rows
+
+    rows = [
+        ("API Key Missing / 401", f"cp .env.sample .env and set {api_key_env}"),
+        ("429 Rate Limit", f"Wait 2s or switch to Ollama ({local_model}) / Colab"),
+    ]
+    if is_adk or has_mcp:
+        rows.append(("Port 8000 / 8001 Busy", "adk web --port 8080 / mcp_server.py --port 8002"))
+    elif has_local:
+        rows.append(("Port 11434 Unreachable", "Run: ollama serve"))
+    else:
+        rows.append(("Install Blocked / Low RAM", "Launch GitHub Codespaces or Google Colab"))
+    return rows
+
+
 def generate_slides(target_dir: str, output_dir: str = None, export_pdf: bool = False):
     target = Path(target_dir).resolve()
     if not target.exists():
@@ -61,17 +145,41 @@ def generate_slides(target_dir: str, output_dir: str = None, export_pdf: bool = 
     out_path = Path(output_dir).resolve() if output_dir else target / "output" / "slides"
     out_path.mkdir(parents=True, exist_ok=True)
 
-    # Read workshop title and topic (workshop.json manifest first, fallback to README.md)
+    # Read canonical workshop.json manifest first, fallback to README.md
     manifest_path = target / "workshop.json"
     readme_path = target / "README.md"
     title = target.name
     topic = "Hands-on Technical Workshop"
+    lang = "en"
+    stack = ["python"]
+    duration_minutes = 60
+    provider_label = "Google GenAI"
+    api_key_env = "GEMINI_API_KEY"
+    cloud_model = "gemini-4-hydrogen"
+    local_model = "gemma4:e4b"
+    event_name = "Hands-on AI Workshop"
+    facilitator = "Workshop Team"
+    repo = f"YOUR_ORG/{target.name}"
+    survey_url = "https://forms.gle/YOUR_SURVEY_ID"
 
     if manifest_path.exists():
         try:
-            manifest_data = json.loads(manifest_path.read_text(encoding="utf-8"))
-            title = manifest_data.get("name") or title
-            topic = manifest_data.get("topic") or topic
+            m = json.loads(manifest_path.read_text(encoding="utf-8"))
+            title = m.get("name") or title
+            topic = m.get("topic") or topic
+            lang = (m.get("lang") or "en").lower()
+            stack = m.get("stack") or stack
+            duration_minutes = int(m.get("duration_minutes") or 60)
+            provider_label = m.get("provider_label") or provider_label
+            api_key_env = m.get("primary_api_key_env") or api_key_env
+            models = m.get("models") or {}
+            cloud_model = models.get("cloud") or cloud_model
+            local_model = models.get("local") or local_model
+            ev = m.get("event") or {}
+            event_name = ev.get("event_name") or event_name
+            facilitator = ev.get("facilitator") or facilitator
+            repo = ev.get("repo") or repo
+            survey_url = ev.get("survey_url") or survey_url
         except Exception:
             pass
     elif readme_path.exists():
@@ -82,6 +190,14 @@ def generate_slides(target_dir: str, output_dir: str = None, export_pdf: bool = 
         topic_match = re.search(r"> Topic:\s*(.+)$", content, re.MULTILINE)
         if topic_match:
             topic = topic_match.group(1).strip()
+
+    is_ko = lang == "ko"
+    repo_url = f"https://github.com/{repo}"
+    codespaces_url = f"https://codespaces.new/{repo}"
+    colab_url = f"https://colab.research.google.com/github/{repo}/blob/main/output/colab/workshop_starter.ipynb"
+    stack_str = ", ".join(stack)
+    run_cmd = _resolve_stack_command(stack)
+    blocks = _build_timeline(duration_minutes)
 
     # Read lab sections
     labs_dir = target / "workshop" / "03_labs"
@@ -105,230 +221,330 @@ def generate_slides(target_dir: str, output_dir: str = None, export_pdf: bool = 
         lab_sections = [
             "## Lab 01: Environment & Sanity Check\nVerify local AI environment and run initial sanity check.",
             "## Lab 02: Core Hands-on Logic\nImplement structured outputs, schema verification, and core pipeline.",
-            "## Lab 03: Full Pipeline & Challenge\nRun end-to-end evaluation, benchmark metrics, and explore bonus challenge."
+            "## Lab 03: Full Pipeline & Challenge\nRun end-to-end evaluation, benchmark metrics, and explore bonus challenge.",
         ]
 
-    print(f"[INFO] Generating Presentation Slide Decks for '{title}'...")
+    # Build timeline items synced with RUNBOOK.md
+    if is_ko:
+        key_labels = {
+            "opening": "오프닝 및 개발 환경 점검",
+            "lab1": "Lab 01: 환경 설정 및 클라이언트 동작 확인",
+            "lab2": "Lab 02: Structured Output 및 Tool Calling",
+            "break": "휴식 및 중간 환경 복구",
+            "lab3": "Lab 03: End-to-End 파이프라인 및 검증",
+            "qa": "Q&A, 핵심 정리 및 피드백 설문",
+        }
+    else:
+        key_labels = {
+            "opening": "Opening & Environment Verification",
+            "lab1": "Lab 01: Environment Setup & Client Smoke Test",
+            "lab2": "Lab 02: Structured Outputs & Tool Integration",
+            "break": "Break & Mid-Session Catch-Up",
+            "lab3": "Lab 03: End-to-End Pipeline & Verification",
+            "qa": "Q&A, Wrap-Up & Feedback Survey",
+        }
+    agenda_items = [
+        (f"{b['start']:02d}m - {b['end']:02d}m ({b['minutes']}m)", key_labels.get(b["key"], b["key"]))
+        for b in blocks
+    ]
+
+    trouble_rows = _build_troubleshooting_rows(stack, api_key_env, local_model, lang)
+
+    # Canonical slide model shared across Marp, Web HTML, PPTX, and Google Apps Script
+    deck_slides = []
+
+    # Slide 1: Title
+    deck_slides.append({
+        "kind": "lead",
+        "badge": "핸즈온 기술 워크숍" if is_ko else "Hands-on Technical Lab",
+        "title": title,
+        "subtitle": topic,
+        "bullets": (
+            [f"행사: {event_name}", f"진행자: {facilitator}", f"진행 시간: {duration_minutes}분 | 스택: {stack_str}"]
+            if is_ko
+            else [f"Event: {event_name}", f"Facilitator: {facilitator}", f"Duration: {duration_minutes} min | Stack: {stack_str}"]
+        ),
+        "code": "",
+        "notes": (
+            f"참가자 착석 및 와이파이 연결 확인. 레포지토리({repo_url})와 클라우드 폴백 안내 준비."
+            if is_ko
+            else f"Greet attendees, confirm WiFi connectivity, and keep {repo_url} visible."
+        ),
+    })
+
+    # Slide 2: Welcome / Lobby Check-In
+    deck_slides.append({
+        "kind": "content",
+        "badge": "체크인" if is_ko else "Lobby Check-In",
+        "title": "시작 전 웰컴 보드 및 접속 안내" if is_ko else "Welcome Board & Quick-Start Links",
+        "subtitle": event_name,
+        "bullets": (
+            [
+                f"GitHub 레포지토리: {repo_url}",
+                f"설치 없이 바로 시작 (Codespaces): {codespaces_url}",
+                f"설치 없이 바로 시작 (Colab): {colab_url}",
+                "포스트잇 신호: 초록색(완료) / 빨간색(TA 지원 필요, 3분 이상 막히면 클라우드 전환)",
+            ]
+            if is_ko
+            else [
+                f"GitHub Repository: {repo_url}",
+                f"Zero-Setup Cloud (Codespaces): {codespaces_url}",
+                f"Zero-Setup Cloud (Colab): {colab_url}",
+                "Sticky-Note Protocol: Green = Done / Red = Need TA (3-minute timebox rule)",
+            ]
+        ),
+        "code": f"git clone {repo_url}.git\ncd {target.name} && ./scripts/check_env.sh",
+        "notes": (
+            "로컬 설치가 막힌 참가자는 3분 이상 기다리지 말고 즉시 Codespaces나 Colab으로 안내하도록 TA에게 요청."
+            if is_ko
+            else "Remind TAs of the 3-minute timebox rule: route blocked laptops to Codespaces or Colab."
+        ),
+    })
+
+    # Slide 3: Agenda
+    deck_slides.append({
+        "kind": "content",
+        "badge": "타임라인" if is_ko else "Schedule",
+        "title": f"세션 타임라인 (총 {duration_minutes}분)" if is_ko else f"Session Agenda ({duration_minutes} Minutes)",
+        "subtitle": "RUNBOOK.md 기준 실시간 진행 순서" if is_ko else "Synced with RUNBOOK.md timeline",
+        "bullets": [f"[{slot}] {label}" for slot, label in agenda_items],
+        "code": "",
+        "notes": (
+            "오늘 전체 진행 시간과 휴식/체크포인트 합류 시점을 미리 안내합니다."
+            if is_ko
+            else "Walk through the timebox per lab and call out checkpoint recovery."
+        ),
+    })
+
+    # Slide 4: Prerequisites & Env Check
+    deck_slides.append({
+        "kind": "content",
+        "badge": "환경 점검" if is_ko else "Setup",
+        "title": "사전 준비 및 개발 환경 점검" if is_ko else "Prerequisites & Environment Check",
+        "subtitle": f"{provider_label} ({cloud_model})",
+        "bullets": (
+            [
+                "환경 점검 실행: ./scripts/check_env.sh (Windows: .\\scripts\\check_env.ps1)",
+                f"API 키 설정: .env.sample을 .env로 복사 후 {api_key_env} 입력",
+                f"로컬 폴백 모델: Ollama ({local_model}) 또는 Google Colab / Codespaces",
+            ]
+            if is_ko
+            else [
+                "Verify environment: ./scripts/check_env.sh (Windows: .\\scripts\\check_env.ps1)",
+                f"Configure credentials: copy .env.sample to .env and set {api_key_env}",
+                f"Fallback runtime: Local Ollama ({local_model}), Colab, or Codespaces",
+            ]
+        ),
+        "code": f"cp .env.sample .env\n./scripts/check_env.sh",
+        "notes": (
+            "TA가 순회하며 check_env.sh 실패 케이스를 즉시 지원합니다."
+            if is_ko
+            else "Have TAs roam to unblock anyone whose check_env script fails."
+        ),
+    })
+
+    # Slide 5: Architecture Overview
+    deck_slides.append({
+        "kind": "content",
+        "badge": "아키텍처" if is_ko else "Architecture",
+        "title": "핵심 아키텍처 및 데이터 흐름" if is_ko else "Architecture & Core Concepts",
+        "subtitle": f"{provider_label} | {cloud_model} | {stack_str}",
+        "bullets": (
+            [
+                f"클라우드 기본 모델: {cloud_model} ({api_key_env})",
+                f"로컬 폴백 런타임: {local_model}",
+                "타입 안전 JSON 스키마(Structured Output) 및 자동 무결성 검증",
+            ]
+            if is_ko
+            else [
+                f"Primary Cloud Model: {cloud_model} ({api_key_env})",
+                f"Local Fallback Runtime: {local_model}",
+                "Type-safe JSON Schema (Structured Output) and automated verification",
+            ]
+        ),
+        "code": (
+            "+-------------------+     +-------------------------+     +---------------------+\n"
+            "|  Attendee Input   | --> |  AI Runtime / Agent     | --> |  Structured Output  |\n"
+            f"|  ({stack[0] if stack else 'python'})         |     |  ({cloud_model})  |     |  (Schema + Verify)  |\n"
+            "+-------------------+     +-------------------------+     +---------------------+"
+        ),
+        "notes": (
+            "클라우드 API와 로컬 폴백이 어떻게 동일한 출력 스키마를 보장하는지 짚고 넘어갑니다."
+            if is_ko
+            else "Highlight how cloud and local fallback share the same typed output contract."
+        ),
+    })
+
+    # Lab Slides
+    for idx, lab in enumerate(lab_sections, 1):
+        lab_title, summary_lines = _extract_lab_title_and_summary(lab, idx)
+        clean_bullets = [re.sub(r"^[-*]\s+", "", ln).replace("**", "") for ln in summary_lines[:5]]
+        deck_slides.append({
+            "kind": "lab",
+            "badge": f"Lab {idx:02d}",
+            "title": lab_title,
+            "subtitle": f"핸즈온 실습 {idx:02d}단계" if is_ko else f"Hands-on Lab Step {idx:02d}",
+            "bullets": clean_bullets,
+            "code": run_cmd,
+            "notes": (
+                f"Lab {idx:02d} 진행 중 3분 이상 막힌 참가자는 workshop/02_final 체크포인트로 합류시킵니다."
+                if is_ko
+                else f"During Lab {idx:02d}, move blocked attendees to workshop/02_final after 3 minutes."
+            ),
+        })
+
+    # Troubleshooting Slide
+    deck_slides.append({
+        "kind": "table",
+        "badge": "트러블슈팅" if is_ko else "Troubleshooting",
+        "title": "현장 에러 즉석 대응 가이드" if is_ko else "Live Troubleshooting & Instant Hotfixes",
+        "subtitle": f"스택별 긴급 복구 ({stack_str})" if is_ko else f"Quick recovery for {stack_str}",
+        "bullets": [f"{sym} -> {fix}" for sym, fix in trouble_rows],
+        "rows": trouble_rows,
+        "code": "",
+        "notes": (
+            "에러 발생 시 빨간 포스트잇을 붙이면 TA가 바로 지원합니다."
+            if is_ko
+            else "Remind attendees to use red sticky notes if they hit any of these errors."
+        ),
+    })
+
+    # Wrap-Up Slide
+    deck_slides.append({
+        "kind": "lead",
+        "badge": "마무리" if is_ko else "Wrap-Up",
+        "title": "수고하셨습니다! (Wrap-up & Next Steps)" if is_ko else "Congratulations & Wrap-up",
+        "subtitle": "전체 파이프라인 구축과 검증을 완료했습니다." if is_ko else "You have built and verified the complete workshop pipeline.",
+        "bullets": (
+            [
+                f"GitHub 레포지토리: {repo_url}",
+                "참가자 PDF 핸드아웃: output/pdf/",
+                "Colab 노트북: output/colab/",
+                f"피드백 설문 참여: {survey_url}",
+            ]
+            if is_ko
+            else [
+                f"GitHub Repository: {repo_url}",
+                "PDF Handout: output/pdf/",
+                "Colab Notebooks: output/colab/",
+                f"Feedback Survey: {survey_url}",
+            ]
+        ),
+        "code": "",
+        "notes": (
+            f"핵심 요약 후 설문 링크({survey_url}) 참여를 안내하고 Q&A를 진행합니다."
+            if is_ko
+            else f"Summarize takeaways, share the survey ({survey_url}), and open for Q&A."
+        ),
+    })
+
+    print(f"[INFO] Generating Presentation Slide Decks for '{title}' ({duration_minutes}m, lang={lang})...")
 
     # 1. Generate Marp Markdown (slides.md)
-    marp_content = f"""---
+    marp_parts = [
+        f"""---
 marp: true
 theme: default
 paginate: true
-header: "**{title}** | Hands-on Workshop"
-footer: "Build with AI / DevFest Technical Workshop"
+header: "**{title}** | {event_name}"
+footer: "{event_name} | {facilitator}"
 style: |
   section {{
     font-family: 'Inter', -apple-system, sans-serif;
-    font-size: 26px;
+    font-size: 25px;
     padding: 40px 60px;
     background-color: #0f172a;
     color: #f8fafc;
   }}
-  h1 {{
-    color: #38bdf8;
-    font-size: 44px;
-  }}
-  h2 {{
-    color: #818cf8;
-    font-size: 34px;
-    border-bottom: 2px solid #334155;
-    padding-bottom: 10px;
-  }}
-  code {{
-    background: #1e293b;
-    color: #38bdf8;
-  }}
-  pre {{
-    background: #1e293b;
-    border: 1px solid #334155;
-    border-radius: 8px;
-  }}
-  .badge {{
-    background: #4f46e5;
-    color: white;
-    padding: 4px 12px;
-    border-radius: 9999px;
-    font-size: 16px;
-  }}
----
-
-<!-- _class: lead -->
-<!-- _paginate: false -->
-# {title}
-
-### {topic}
-
-<span class="badge">Hands-on Technical Lab</span>
-
-**Facilitator**: Workshop Team  
-**Event**: Build with AI / Community Coding Session
-
----
-
-## Session Agenda & Timeline
-
-* **00:00 - 00:10** (10m) -> Welcome & Architecture Overview
-* **00:10 - 00:20** (10m) -> Environment & Hardware Verification
-* **00:20 - 00:45** (25m) -> **Lab 01 & Lab 02 Hands-on**
-* **00:45 - 01:10** (25m) -> **Lab 03 Pipeline & Challenge**
-* **01:10 - 01:20** (10m) -> Wrap-up, Q&A & Community Resources
-
-<!-- Speaker Notes: Greet attendees, check that everyone is seated and on the workshop Wi-Fi. -->
-
----
-
-## Prerequisites & Environment Check
-
-* **Local Environment Setup**:
-  * Run: `./scripts/check_env.sh` (Windows: `.\\scripts\\check_env.ps1`)
-* **Google Colab Fallback (Zero Setup)**:
-  * For low-spec laptops or GPU constraints, open the Colab notebook directly:
-  * `output/colab/workshop_starter.ipynb`
-* **API Keys & Credentials**:
-  * Set `GEMINI_API_KEY` or local model server (`localhost:11434`)
-
-<!-- Speaker Notes: Instruct TAs to roam and help attendees whose check_env script reports missing dependencies. -->
-
----
-
-## Architecture & Core Concepts
-
-```text
-+-----------------------+      +-----------------------+      +-----------------------+
-|   Attendee Input      | ---> |  Local LLM / Gemini   | ---> |  Structured Result    |
-|  (Natural Language)   |      |  (Gemma 4 / Ollama)   |      |  (Pydantic / JSON)    |
-+-----------------------+      +-----------------------+      +-----------------------+
-                                           |
-                                           v
-                               +-----------------------+
-                               |   Evaluation & Test   |
-                               +-----------------------+
-```
-
+  h1 {{ color: #38bdf8; font-size: 42px; }}
+  h2 {{ color: #818cf8; font-size: 32px; border-bottom: 2px solid #334155; padding-bottom: 10px; }}
+  code {{ background: #1e293b; color: #38bdf8; }}
+  pre {{ background: #1e293b; border: 1px solid #334155; border-radius: 8px; }}
+  .badge {{ background: #4f46e5; color: white; padding: 4px 12px; border-radius: 9999px; font-size: 16px; }}
 ---
 """
+    ]
+    for s in deck_slides:
+        lines = []
+        if s["kind"] == "lead":
+            lines.append("<!-- _class: lead -->")
+            lines.append("<!-- _paginate: false -->")
+            lines.append(f"# {s['title']}\n")
+            lines.append(f"### {s['subtitle']}\n")
+            lines.append(f"<span class=\"badge\">{s['badge']}</span>\n")
+        else:
+            lines.append(f"## {s['title']}\n")
+            if s.get("subtitle"):
+                lines.append(f"**{s['subtitle']}**\n")
 
-    for idx, lab in enumerate(lab_sections, 1):
-        lab_title, summary_lines = _extract_lab_title_and_summary(lab, idx)
-        slide_body = "\n".join(summary_lines)
+        if s.get("rows"):
+            col1 = "증상 / 에러" if is_ko else "Symptom / Error"
+            col2 = "즉석 해결 방법" if is_ko else "Instant Hotfix"
+            lines.append(f"| {col1} | {col2} |")
+            lines.append("| :--- | :--- |")
+            for sym, fix in s["rows"]:
+                lines.append(f"| **{sym}** | `{fix}` |")
+            lines.append("")
+        else:
+            for b in s["bullets"]:
+                lines.append(f"* {b}")
+            lines.append("")
 
-        marp_content += f"""
-## {lab_title}
+        if s.get("code"):
+            lang_hint = "text" if s["badge"] in ("아키텍처", "Architecture") else "bash"
+            lines.append(f"```{lang_hint}\n{s['code']}\n```\n")
 
-{slide_body}
+        if s.get("notes"):
+            lines.append(f"<!-- Speaker Notes: {s['notes']} -->\n")
 
-```bash
-# Run and verify your Lab {idx:02d} implementation:
-python3 workshop/01_starter/main.py
-```
-
-* **Tip**: Refer to `workshop/02_final/main.py` if you get stuck.
-* **Colab Fallback**: Open `output/colab/workshop_starter.ipynb` in Google Colab for instant cloud GPU execution.
-
----
-"""
-
-    marp_content += f"""
-## Live Troubleshooting & Emergency Fallbacks
-
-| Symptom / Error | Quick 10s Hotfix Command |
-| :--- | :--- |
-| **Port 11434 Busy** | `pkill ollama && ollama serve &` |
-| **OOM / Low RAM** | Fallback to Google Colab Starter Notebook (`gemma4:e2b` locally) |
-| **API Key Missing** | `export GEMINI_API_KEY="YOUR_KEY"` |
-
-Ask roaming Teaching Assistants (TAs) for immediate live assistance.
-
----
-
-<!-- _class: lead -->
-# Congratulations & Wrap-up
-
-### You have successfully built and verified the workshop pipeline.
-
-* **GitHub Repo**: [https://github.com/JAICHANGPARK/{target.name}](https://github.com/JAICHANGPARK/{target.name})
-* **PDF Handout**: `output/pdf/`
-* **Colab Notebooks**: `output/colab/`
-* **Feedback & Q&A**: Please take 1 minute to complete the session survey.
-"""
+        marp_parts.append("\n".join(lines))
 
     marp_file = out_path / "slides.md"
-    marp_file.write_text(sanitize_no_em_dash(marp_content), encoding="utf-8")
+    marp_file.write_text(sanitize_no_em_dash("\n---\n\n".join(marp_parts)), encoding="utf-8")
 
-    # 2. Generate Standalone Web Presentation HTML (index.html)
-    slides_data = [
-        {
-            "title": html.escape(title),
-            "subtitle": html.escape(topic),
-            "badge": "Hands-on Technical Lab",
-            "content": "<p style='margin-top:20px; font-size:1.2rem; color:#94a3b8;'>Welcome to the session. Press <strong>Right Arrow</strong> or <strong>Space</strong> to advance.</p>"
-        },
-        {
-            "title": "Session Agenda & Timeline",
-            "subtitle": "Minute-by-minute session flow",
-            "badge": "Schedule",
-            "content": "<ul><li><strong>00:00 - 00:10</strong> (10m) -&gt; Welcome &amp; Architecture Overview</li><li><strong>00:10 - 00:20</strong> (10m) -&gt; Environment &amp; Hardware Check</li><li><strong>00:20 - 00:45</strong> (25m) -&gt; <strong>Lab 01 &amp; 02 Hands-on</strong></li><li><strong>00:45 - 01:10</strong> (25m) -&gt; <strong>Lab 03 Pipeline &amp; Challenge</strong></li><li><strong>01:10 - 01:20</strong> (10m) -&gt; Wrap-up, Q&amp;A &amp; Survey</li></ul>"
-        },
-        {
-            "title": "Prerequisites & Environment Check",
-            "subtitle": "Ensure zero-setup local & cloud readiness",
-            "badge": "Setup",
-            "content": "<ul><li>Run verification script: <code>./scripts/check_env.sh</code></li><li>Google Colab Cloud GPU Fallback: <code>output/colab/workshop_starter.ipynb</code></li><li>Set credentials: <code>export GEMINI_API_KEY=...</code></li></ul>"
-        }
-    ]
-
-    for idx, lab in enumerate(lab_sections, 1):
-        lab_title, summary_lines = _extract_lab_title_and_summary(lab, idx)
-        html_items = []
-        for s_line in summary_lines[:4]:
-            cleaned = re.sub(r"^[-*]\s+", "", s_line)
-            cleaned = re.sub(r"^\d+\.\s+", "", cleaned)
-            cleaned = html.escape(cleaned)
-            cleaned = re.sub(r"\*\*([^*]+)\*\*", r"<strong>\1</strong>", cleaned)
-            cleaned = re.sub(r"`([^`]+)`", r"<code>\1</code>", cleaned)
-            html_items.append(f"<li>{cleaned}</li>")
-        list_html = "<ul>" + "".join(html_items) + "</ul>" if html_items else "<p>Follow the lab instructions in <code>workshop/03_labs/</code>.</p>"
-        slides_data.append({
-            "title": html.escape(lab_title),
-            "subtitle": f"Hands-on Lab Step {idx}",
-            "badge": f"Lab {idx:02d}",
-            "content": f"{list_html}<pre><code># Test command:\npython3 workshop/01_starter/main.py</code></pre>"
-        })
-
-    slides_data.append({
-        "title": "Live Troubleshooting & Hotfixes",
-        "subtitle": "Quick resolution for common errors",
-        "badge": "Troubleshooting",
-        "content": "<table style='width:100%; border-collapse:collapse; margin-top:15px;'><tr><th style='text-align:left; border-bottom:1px solid #334155; padding:8px;'>Issue</th><th style='text-align:left; border-bottom:1px solid #334155; padding:8px;'>Quick Hotfix</th></tr><tr><td style='padding:8px;'>Port 11434 Busy</td><td style='padding:8px;'><code>pkill ollama &amp;&amp; ollama serve &amp;</code></td></tr><tr><td style='padding:8px;'>Low RAM / Crash</td><td style='padding:8px;'>Switch to Google Colab Notebook</td></tr><tr><td style='padding:8px;'>API Key Missing</td><td style='padding:8px;'><code>export GEMINI_API_KEY=...</code></td></tr></table>"
-    })
-
-    slides_data.append({
-        "title": "Congratulations & Wrap-up",
-        "subtitle": "You have completed all workshop milestones",
-        "badge": "Complete",
-        "content": "<p style='font-size:1.2rem; line-height:1.8;'>Thank you for participating. Check out the generated PDF handout and Colab interactive notebooks in your repository.</p>"
-    })
-
-    html_slides = ""
-    for idx, s in enumerate(slides_data, 1):
+    # 2. Generate Standalone Web Presentation HTML (index.html) with Speaker Notes & Countdown Timer
+    html_slides_blocks = []
+    notes_list = []
+    for idx, s in enumerate(deck_slides, 1):
         active_class = "active" if idx == 1 else ""
-        html_slides += f"""
+        if s.get("rows"):
+            col1 = "증상 / 에러" if is_ko else "Symptom"
+            col2 = "즉석 해결" if is_ko else "Instant Hotfix"
+            rows_html = "".join(
+                f"<tr><td style='padding:10px; border-bottom:1px solid #1e293b;'><strong>{html.escape(sym)}</strong></td>"
+                f"<td style='padding:10px; border-bottom:1px solid #1e293b;'><code>{html.escape(fix)}</code></td></tr>"
+                for sym, fix in s["rows"]
+            )
+            body_html = f"<table style='width:100%; border-collapse:collapse; margin-top:10px;'><tr><th style='text-align:left; border-bottom:2px solid #334155; padding:10px;'>{col1}</th><th style='text-align:left; border-bottom:2px solid #334155; padding:10px;'>{col2}</th></tr>{rows_html}</table>"
+        else:
+            items_html = "".join(f"<li>{html.escape(b)}</li>" for b in s["bullets"])
+            body_html = f"<ul>{items_html}</ul>"
+            if s.get("code"):
+                body_html += f"<pre><code>{html.escape(s['code'])}</code></pre>"
+
+        notes_list.append(s.get("notes", ""))
+        html_slides_blocks.append(f"""
         <div class="slide {active_class}" id="slide-{idx}" data-index="{idx}">
           <div class="slide-header">
-            <span class="slide-badge">{s['badge']}</span>
-            <span class="slide-number">{idx} / {len(slides_data)}</span>
+            <span class="slide-badge">{html.escape(s['badge'])}</span>
+            <span class="slide-number">{idx} / {len(deck_slides)}</span>
           </div>
-          <h1 class="slide-title">{s['title']}</h1>
-          <h3 class="slide-subtitle">{s['subtitle']}</h3>
-          <div class="slide-body">
-            {s['content']}
-          </div>
+          <h1 class="slide-title">{html.escape(s['title'])}</h1>
+          <h3 class="slide-subtitle">{html.escape(s['subtitle'])}</h3>
+          <div class="slide-body">{body_html}</div>
         </div>
-        """
+        """)
+
+    notes_json = json.dumps(notes_list, ensure_ascii=False)
+    prev_label = "이전 (Left)" if is_ko else "Prev (Left)"
+    next_label = "다음 (Right)" if is_ko else "Next (Right)"
+    notes_btn_label = "노트 (N)" if is_ko else "Notes (N)"
+    timer_btn_label = "타이머 (T)" if is_ko else "Timer (T)"
+    full_label = "전체화면 (F)" if is_ko else "Fullscreen (F)"
+    notes_title = "발표자 노트 (Speaker Notes)" if is_ko else "Speaker Notes"
 
     html_content = f"""<!DOCTYPE html>
-<html lang="en">
+<html lang="{lang}">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -361,36 +577,29 @@ Ask roaming Teaching Assistants (TAs) for immediate live assistance.
       display: flex;
       align-items: center;
       justify-content: center;
-      padding: 40px;
+      padding: 32px 40px;
       position: relative;
     }}
     .slide {{
       display: none;
       width: 100%;
       max-width: 1100px;
-      min-height: 600px;
+      min-height: 580px;
       background: var(--card-bg);
       border: 1px solid var(--border);
       border-radius: 20px;
-      padding: 60px 80px;
+      padding: 48px 68px;
       box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
       flex-direction: column;
       justify-content: space-between;
-      animation: fadeIn 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+      animation: fadeIn 0.25s cubic-bezier(0.16, 1, 0.3, 1);
     }}
-    .slide.active {{
-      display: flex;
-    }}
+    .slide.active {{ display: flex; }}
     @keyframes fadeIn {{
-      from {{ opacity: 0; transform: translateY(10px) scale(0.98); }}
+      from {{ opacity: 0; transform: translateY(8px) scale(0.99); }}
       to {{ opacity: 1; transform: translateY(0) scale(1); }}
     }}
-    .slide-header {{
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 20px;
-    }}
+    .slide-header {{ display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }}
     .slide-badge {{
       background: rgba(56, 189, 248, 0.15);
       color: var(--primary);
@@ -399,97 +608,82 @@ Ask roaming Teaching Assistants (TAs) for immediate live assistance.
       border-radius: 9999px;
       font-size: 0.85rem;
       font-weight: 600;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
+      letter-spacing: 0.04em;
     }}
-    .slide-number {{
-      color: var(--text-muted);
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 0.9rem;
-    }}
-    .slide-title {{
-      font-size: 2.8rem;
-      font-weight: 800;
-      color: #fff;
-      line-height: 1.2;
-      margin-bottom: 8px;
-    }}
-    .slide-subtitle {{
-      font-size: 1.4rem;
-      font-weight: 600;
-      color: var(--accent);
-      margin-bottom: 30px;
-    }}
-    .slide-body {{
-      flex: 1;
-      font-size: 1.15rem;
-      line-height: 1.7;
-      color: var(--text-muted);
-    }}
-    .slide-body ul {{
-      margin-left: 24px;
-      margin-top: 10px;
-    }}
-    .slide-body li {{
-      margin-bottom: 12px;
-    }}
+    .slide-number {{ color: var(--text-muted); font-family: 'JetBrains Mono', monospace; font-size: 0.9rem; }}
+    .slide-title {{ font-size: 2.4rem; font-weight: 800; color: #fff; line-height: 1.2; margin-bottom: 8px; }}
+    .slide-subtitle {{ font-size: 1.25rem; font-weight: 600; color: var(--accent); margin-bottom: 24px; }}
+    .slide-body {{ flex: 1; font-size: 1.1rem; line-height: 1.65; color: var(--text-muted); }}
+    .slide-body ul {{ margin-left: 22px; margin-top: 8px; }}
+    .slide-body li {{ margin-bottom: 10px; }}
     code {{
       font-family: 'JetBrains Mono', monospace;
       background: #1e293b;
       color: var(--primary);
       padding: 2px 8px;
       border-radius: 6px;
-      font-size: 0.95em;
+      font-size: 0.92em;
     }}
     pre {{
       background: #0f172a;
       border: 1px solid var(--border);
       border-radius: 10px;
-      padding: 16px;
+      padding: 14px 16px;
       margin-top: 16px;
       overflow-x: auto;
+      font-size: 0.9rem;
     }}
-    pre code {{
-      background: none;
-      padding: 0;
+    pre code {{ background: none; padding: 0; }}
+    .notes-drawer {{
+      display: none;
+      background: #0f172a;
+      border-top: 1px solid #334155;
+      padding: 12px 40px;
+      font-size: 0.95rem;
+      color: #cbd5e1;
     }}
+    .notes-drawer.open {{ display: block; }}
     .controls-bar {{
-      height: 70px;
+      height: 66px;
       background: #070a11;
       border-top: 1px solid var(--border);
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 0 40px;
+      padding: 0 32px;
+      gap: 16px;
     }}
-    .controls-left, .controls-right {{
-      display: flex;
-      align-items: center;
-      gap: 12px;
+    .controls-left, .controls-right {{ display: flex; align-items: center; gap: 10px; }}
+    .timer-pill {{
+      font-family: 'JetBrains Mono', monospace;
+      background: #1e293b;
+      color: #38bdf8;
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      font-weight: 700;
+      cursor: pointer;
     }}
+    .timer-pill.warn {{ color: #fbbf24; }}
+    .timer-pill.expired {{ color: #f87171; }}
     .btn-ctrl {{
       background: #1e293b;
       border: 1px solid #334155;
       color: #fff;
-      padding: 8px 16px;
+      padding: 7px 14px;
       border-radius: 8px;
-      font-size: 0.9rem;
+      font-size: 0.85rem;
       font-weight: 600;
       cursor: pointer;
-      transition: all 0.15s ease;
     }}
-    .btn-ctrl:hover {{
-      background: #334155;
-      border-color: #475569;
-    }}
+    .btn-ctrl:hover {{ background: #334155; }}
     .progress-track {{
       flex: 1;
-      max-width: 400px;
+      max-width: 320px;
       height: 6px;
       background: #1e293b;
       border-radius: 9999px;
       overflow: hidden;
-      margin: 0 20px;
     }}
     .progress-fill {{
       height: 100%;
@@ -501,12 +695,17 @@ Ask roaming Teaching Assistants (TAs) for immediate live assistance.
 </head>
 <body>
   <div class="presentation-container">
-    {html_slides}
+    {''.join(html_slides_blocks)}
+  </div>
+
+  <div class="notes-drawer" id="notesDrawer">
+    <strong style="color:#38bdf8;">{notes_title}:</strong> <span id="notesText"></span>
   </div>
 
   <div class="controls-bar">
     <div class="controls-left">
       <span style="font-weight:700; color:var(--primary); font-size:0.95rem;">{html.escape(title)}</span>
+      <span class="timer-pill" id="timerDisplay" onclick="toggleTimer()" title="Click or press T to start/pause, R to reset">{duration_minutes:02d}:00</span>
     </div>
 
     <div class="progress-track">
@@ -514,63 +713,87 @@ Ask roaming Teaching Assistants (TAs) for immediate live assistance.
     </div>
 
     <div class="controls-right">
-      <button class="btn-ctrl" onclick="prevSlide()">Prev (Left)</button>
-      <button class="btn-ctrl" onclick="nextSlide()">Next (Right)</button>
-      <button class="btn-ctrl" onclick="toggleFullScreen()">Fullscreen (F)</button>
+      <button class="btn-ctrl" onclick="toggleTimer()">{timer_btn_label}</button>
+      <button class="btn-ctrl" onclick="toggleNotes()">{notes_btn_label}</button>
+      <button class="btn-ctrl" onclick="prevSlide()">{prev_label}</button>
+      <button class="btn-ctrl" onclick="nextSlide()">{next_label}</button>
+      <button class="btn-ctrl" onclick="toggleFullScreen()">{full_label}</button>
     </div>
   </div>
 
   <script>
     let currentSlide = 1;
-    const totalSlides = {len(slides_data)};
+    const totalSlides = {len(deck_slides)};
+    const speakerNotes = {notes_json};
+    const initialSeconds = {duration_minutes * 60};
+    let remainingSeconds = initialSeconds;
+    let timerRunning = false;
+    let timerInterval = null;
+
+    function renderTimer() {{
+      const el = document.getElementById('timerDisplay');
+      const mins = Math.floor(Math.max(0, remainingSeconds) / 60);
+      const secs = Math.max(0, remainingSeconds) % 60;
+      el.textContent = String(mins).padStart(2, '0') + ':' + String(secs).padStart(2, '0');
+      el.classList.remove('warn', 'expired');
+      if (remainingSeconds <= 0) el.classList.add('expired');
+      else if (remainingSeconds <= 600) el.classList.add('warn');
+    }}
+
+    function toggleTimer() {{
+      if (timerRunning) {{
+        clearInterval(timerInterval);
+        timerRunning = false;
+      }} else {{
+        timerRunning = true;
+        timerInterval = setInterval(() => {{
+          if (remainingSeconds > 0) remainingSeconds -= 1;
+          renderTimer();
+        }}, 1000);
+      }}
+    }}
+
+    function resetTimer() {{
+      clearInterval(timerInterval);
+      timerRunning = false;
+      remainingSeconds = initialSeconds;
+      renderTimer();
+    }}
+
+    function toggleNotes() {{
+      document.getElementById('notesDrawer').classList.toggle('open');
+    }}
 
     function showSlide(index) {{
       if (index < 1) index = 1;
       if (index > totalSlides) index = totalSlides;
       currentSlide = index;
-
       document.querySelectorAll('.slide').forEach(s => s.classList.remove('active'));
       const activeSlide = document.getElementById('slide-' + currentSlide);
       if (activeSlide) activeSlide.classList.add('active');
-
-      const pct = (currentSlide / totalSlides) * 100;
-      document.getElementById('progressFill').style.width = pct + '%';
+      document.getElementById('progressFill').style.width = ((currentSlide / totalSlides) * 100) + '%';
+      document.getElementById('notesText').textContent = speakerNotes[currentSlide - 1] || '';
     }}
 
-    function nextSlide() {{
-      if (currentSlide < totalSlides) showSlide(currentSlide + 1);
-    }}
-
-    function prevSlide() {{
-      if (currentSlide > 1) showSlide(currentSlide - 1);
-    }}
-
+    function nextSlide() {{ if (currentSlide < totalSlides) showSlide(currentSlide + 1); }}
+    function prevSlide() {{ if (currentSlide > 1) showSlide(currentSlide - 1); }}
     function toggleFullScreen() {{
-      if (!document.fullscreenElement) {{
-        document.documentElement.requestFullscreen();
-      }} else {{
-        if (document.exitFullscreen) {{
-          document.exitFullscreen();
-        }}
-      }}
+      if (!document.fullscreenElement) document.documentElement.requestFullscreen();
+      else if (document.exitFullscreen) document.exitFullscreen();
     }}
 
     document.addEventListener('keydown', (e) => {{
-      if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') {{
-        e.preventDefault();
-        nextSlide();
-      }} else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {{
-        e.preventDefault();
-        prevSlide();
-      }} else if (e.key === 'f' || e.key === 'F') {{
-        toggleFullScreen();
-      }} else if (e.key === 'Home') {{
-        showSlide(1);
-      }} else if (e.key === 'End') {{
-        showSlide(totalSlides);
-      }}
+      if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') {{ e.preventDefault(); nextSlide(); }}
+      else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {{ e.preventDefault(); prevSlide(); }}
+      else if (e.key === 'f' || e.key === 'F') toggleFullScreen();
+      else if (e.key === 'n' || e.key === 'N') toggleNotes();
+      else if (e.key === 't' || e.key === 'T') toggleTimer();
+      else if (e.key === 'r' || e.key === 'R') resetTimer();
+      else if (e.key === 'Home') showSlide(1);
+      else if (e.key === 'End') showSlide(totalSlides);
     }});
 
+    renderTimer();
     showSlide(1);
   </script>
 </body>
@@ -579,26 +802,25 @@ Ask roaming Teaching Assistants (TAs) for immediate live assistance.
     html_file = out_path / "index.html"
     html_file.write_text(sanitize_no_em_dash(html_content), encoding="utf-8")
 
-    # 3. Generate Native 16:9 PPTX for Google Slides
+    # 3. Generate Native 16:9 PPTX for Google Slides (including ALL slides + Speaker Notes)
     pptx_file = out_path / "slides.pptx"
     has_pptx = False
     try:
         from pptx import Presentation
-        from pptx.util import Inches, Pt
-        from pptx.enum.text import PP_ALIGN
         from pptx.dml.color import RGBColor
         from pptx.enum.shapes import MSO_SHAPE
+        from pptx.enum.text import PP_ALIGN
+        from pptx.util import Inches, Pt
 
         prs = Presentation()
-        # Set 16:9 widescreen dimensions (Google Slides native)
         prs.slide_width = Inches(13.333)
         prs.slide_height = Inches(7.5)
         blank_slide_layout = prs.slide_layouts[6]
 
-        BG_COLOR = RGBColor(15, 23, 42)     # #0F172A Dark Slate
-        TITLE_COLOR = RGBColor(56, 189, 248) # #38BDF8 Sky Cyan
-        SUB_COLOR = RGBColor(129, 140, 248)  # #818CF8 Indigo
-        TEXT_COLOR = RGBColor(241, 245, 249) # #F1F5F9 Slate White
+        BG_COLOR = RGBColor(15, 23, 42)
+        TITLE_COLOR = RGBColor(56, 189, 248)
+        SUB_COLOR = RGBColor(129, 140, 248)
+        TEXT_COLOR = RGBColor(241, 245, 249)
 
         def add_bg(slide):
             shape = slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, 0, 0, Inches(13.333), Inches(7.5))
@@ -606,129 +828,118 @@ Ask roaming Teaching Assistants (TAs) for immediate live assistance.
             shape.fill.fore_color.rgb = BG_COLOR
             shape.line.fill.background()
 
-        # Slide 1: Title
-        s1 = prs.slides.add_slide(blank_slide_layout)
-        add_bg(s1)
-        tb = s1.shapes.add_textbox(Inches(1.0), Inches(2.2), Inches(11.333), Inches(3.0))
-        tf = tb.text_frame
-        tf.word_wrap = True
-        p1 = tf.paragraphs[0]
-        p1.text = title
-        p1.font.size = Pt(40)
-        p1.font.bold = True
-        p1.font.color.rgb = TITLE_COLOR
-        p1.alignment = PP_ALIGN.CENTER
+        for s in deck_slides:
+            slide = prs.slides.add_slide(blank_slide_layout)
+            add_bg(slide)
+            if s["kind"] == "lead":
+                tb = slide.shapes.add_textbox(Inches(1.0), Inches(1.8), Inches(11.333), Inches(4.2))
+                tf = tb.text_frame
+                tf.word_wrap = True
+                p1 = tf.paragraphs[0]
+                p1.text = s["title"]
+                p1.font.size = Pt(38)
+                p1.font.bold = True
+                p1.font.color.rgb = TITLE_COLOR
+                p1.alignment = PP_ALIGN.CENTER
 
-        p2 = tf.add_paragraph()
-        p2.text = f"\n{topic}"
-        p2.font.size = Pt(22)
-        p2.font.color.rgb = SUB_COLOR
-        p2.alignment = PP_ALIGN.CENTER
+                p2 = tf.add_paragraph()
+                p2.text = f"\n{s['subtitle']}"
+                p2.font.size = Pt(22)
+                p2.font.color.rgb = SUB_COLOR
+                p2.alignment = PP_ALIGN.CENTER
 
-        p3 = tf.add_paragraph()
-        p3.text = "\nBuild with AI / DevFest Technical Workshop"
-        p3.font.size = Pt(14)
-        p3.font.color.rgb = TEXT_COLOR
-        p3.alignment = PP_ALIGN.CENTER
+                for b in s["bullets"]:
+                    pb = tf.add_paragraph()
+                    pb.text = f"\n{b}"
+                    pb.font.size = Pt(15)
+                    pb.font.color.rgb = TEXT_COLOR
+                    pb.alignment = PP_ALIGN.CENTER
+            else:
+                tb = slide.shapes.add_textbox(Inches(0.9), Inches(0.7), Inches(11.5), Inches(6.1))
+                tf = tb.text_frame
+                tf.word_wrap = True
+                p = tf.paragraphs[0]
+                p.text = f"[{s['badge']}] {s['title']}"
+                p.font.size = Pt(28)
+                p.font.bold = True
+                p.font.color.rgb = TITLE_COLOR
 
-        # Slide 2: Agenda
-        s2 = prs.slides.add_slide(blank_slide_layout)
-        add_bg(s2)
-        tb = s2.shapes.add_textbox(Inches(1.0), Inches(0.8), Inches(11.333), Inches(5.8))
-        tf = tb.text_frame
-        tf.word_wrap = True
-        p = tf.paragraphs[0]
-        p.text = "Workshop Agenda"
-        p.font.size = Pt(32)
-        p.font.bold = True
-        p.font.color.rgb = TITLE_COLOR
+                if s.get("subtitle"):
+                    ps = tf.add_paragraph()
+                    ps.text = s["subtitle"]
+                    ps.font.size = Pt(16)
+                    ps.font.color.rgb = SUB_COLOR
 
-        agenda_items = [
-            ("00 - 15m", "Architecture & Prerequisites Setup"),
-            ("15 - 45m", "Lab 01 & Lab 02 Core Hands-on Labs"),
-            ("45 - 55m", "Lab 03 Full Pipeline & Benchmark"),
-            ("55 - 60m", "Q&A, Troubleshooting & Next Steps")
-        ]
-        for t_slot, t_name in agenda_items:
-            p = tf.add_paragraph()
-            p.text = f"- [{t_slot}] {t_name}"
-            p.font.size = Pt(20)
-            p.font.color.rgb = TEXT_COLOR
+                for b in s["bullets"][:6]:
+                    pb = tf.add_paragraph()
+                    pb.text = f"- {b}"
+                    pb.font.size = Pt(18)
+                    pb.font.color.rgb = TEXT_COLOR
 
-        # Lab Slides
-        for i, sec in enumerate(lab_sections, 1):
-            s = prs.slides.add_slide(blank_slide_layout)
-            add_bg(s)
-            tb = s.shapes.add_textbox(Inches(1.0), Inches(0.8), Inches(11.333), Inches(5.8))
-            tf = tb.text_frame
-            tf.word_wrap = True
-            sec_title, summary_lines = _extract_lab_title_and_summary(sec, i)
-            p = tf.paragraphs[0]
-            p.text = sec_title
-            p.font.size = Pt(30)
-            p.font.bold = True
-            p.font.color.rgb = TITLE_COLOR
+                if s.get("code"):
+                    pc = tf.add_paragraph()
+                    pc.text = f"\n{s['code']}"
+                    pc.font.size = Pt(13)
+                    pc.font.color.rgb = SUB_COLOR
 
-            for line in summary_lines[:6]:
-                p = tf.add_paragraph()
-                p.text = f"- {line.lstrip('-* ')}"
-                p.font.size = Pt(18)
-                p.font.color.rgb = TEXT_COLOR
-
-        # Final Wrap-up Slide
-        s_end = prs.slides.add_slide(blank_slide_layout)
-        add_bg(s_end)
-        tb = s_end.shapes.add_textbox(Inches(1.0), Inches(2.2), Inches(11.333), Inches(3.0))
-        tf = tb.text_frame
-        tf.word_wrap = True
-        p = tf.paragraphs[0]
-        p.text = "Congratulations - Lab Completed"
-        p.font.size = Pt(38)
-        p.font.bold = True
-        p.font.color.rgb = TITLE_COLOR
-        p.alignment = PP_ALIGN.CENTER
-        p2 = tf.add_paragraph()
-        p2.text = f"\nYou have successfully built and verified '{title}'."
-        p2.font.size = Pt(20)
-        p2.font.color.rgb = TEXT_COLOR
-        p2.alignment = PP_ALIGN.CENTER
+            if s.get("notes"):
+                slide.notes_slide.notes_text_frame.text = sanitize_no_em_dash(s["notes"])
 
         prs.save(str(pptx_file))
         has_pptx = True
     except ImportError:
         pass
 
-    # 4. Generate Google Apps Script (create_google_slides.gs)
+    # 4. Generate Full Multi-Slide Google Apps Script (create_google_slides.gs)
+    gs_slides_payload = json.dumps(
+        [
+            {
+                "kind": s["kind"],
+                "title": f"[{s['badge']}] {s['title']}" if s["kind"] != "lead" else s["title"],
+                "subtitle": s.get("subtitle", ""),
+                "body": "\n".join([f"- {b}" for b in s["bullets"]] + ([f"\n{s['code']}"] if s.get("code") else [])),
+                "notes": s.get("notes", ""),
+            }
+            for s in deck_slides
+        ],
+        ensure_ascii=False,
+    )
     gas_content = f"""/**
- * Google Apps Script to build Google Slides directly in Google Drive.
+ * Google Apps Script to build the full Google Slides deck directly in Google Drive.
  *
  * Instructions:
  * 1. Open https://script.google.com/
  * 2. Create a New Project, paste this code, and click 'Run' -> 'createWorkshopSlides'.
- * 3. A new Google Slides presentation will be created in your Google Drive.
+ * 3. A complete Google Slides presentation with speaker notes will be created in your Google Drive.
  */
 function createWorkshopSlides() {{
-  const title = "{title}";
-  const topic = "{topic}";
-  const deck = SlidesApp.create(title + " - Presentation");
+  const deckTitle = {json.dumps(title + " - Presentation", ensure_ascii=False)};
+  const slidesSpec = {gs_slides_payload};
+  const deck = SlidesApp.create(deckTitle);
 
-  // Slide 1: Title
-  const slide1 = deck.getSlides()[0];
-  slide1.getBackground().setSolidFill("#0f172a");
-  const titleShape = slide1.insertTextBox(title, 50, 150, 620, 100);
-  titleShape.getText().getTextStyle().setFontSize(28).setForegroundColor("#38bdf8").setBold(true);
-  const subShape = slide1.insertTextBox(topic + "\\nBuild with AI / DevFest Workshop", 50, 260, 620, 60);
-  subShape.getText().getTextStyle().setFontSize(16).setForegroundColor("#818cf8");
+  slidesSpec.forEach((spec, idx) => {{
+    const slide = idx === 0 ? deck.getSlides()[0] : deck.appendSlide(SlidesApp.PredefinedLayout.BLANK);
+    slide.getBackground().setSolidFill("#0f172a");
 
-  // Slide 2: Agenda
-  const slide2 = deck.appendSlide(SlidesApp.PredefinedLayout.BLANK);
-  slide2.getBackground().setSolidFill("#0f172a");
-  const agTitle = slide2.insertTextBox("Workshop Agenda", 50, 40, 620, 50);
-  agTitle.getText().getTextStyle().setFontSize(24).setForegroundColor("#38bdf8").setBold(true);
-  const agBody = slide2.insertTextBox("- [00 - 15m] Architecture & Prerequisites Setup\\n- [15 - 45m] Lab 01 & Lab 02 Hands-on Implementation\\n- [45 - 55m] Lab 03 End-to-End Pipeline & Evaluation\\n- [55 - 60m] Q&A, Troubleshooting & Wrap-up", 50, 110, 620, 250);
-  agBody.getText().getTextStyle().setFontSize(16).setForegroundColor("#f8fafc");
+    const titleBox = slide.insertTextBox(spec.title, 45, 35, 630, 65);
+    titleBox.getText().getTextStyle().setFontSize(22).setForegroundColor("#38bdf8").setBold(true);
 
-  Logger.log("[OK] Google Slides created successfully: " + deck.getUrl());
+    if (spec.subtitle) {{
+      const subBox = slide.insertTextBox(spec.subtitle, 45, 95, 630, 35);
+      subBox.getText().getTextStyle().setFontSize(14).setForegroundColor("#818cf8");
+    }}
+
+    if (spec.body) {{
+      const bodyBox = slide.insertTextBox(spec.body, 45, 135, 630, 240);
+      bodyBox.getText().getTextStyle().setFontSize(13).setForegroundColor("#f8fafc");
+    }}
+
+    if (spec.notes) {{
+      slide.getNotesPage().getSpeakerNotesShape().getText().setText(spec.notes);
+    }}
+  }});
+
+  Logger.log("[OK] Google Slides created successfully (" + slidesSpec.length + " slides): " + deck.getUrl());
 }}
 """
     gas_file = out_path / "create_google_slides.gs"
@@ -738,44 +949,43 @@ function createWorkshopSlides() {{
     slides_readme = f"""# Presentation Slides for {title}
 
 > Topic: {topic}
+> Duration: {duration_minutes} minutes | Event: {event_name}
 
 ---
 
-## 1. Google Slides (구글 프레젠테이션) Import Guide
+## 1. Google Slides Import Guide
 
 ### Option A: Native PPTX Import (Recommended)
 1. Open **Google Slides ([slides.google.com](https://slides.google.com))**
-2. Click **Blank presentation (새 프레젠테이션 시작)**
-3. Select **File (파일) -> Import slides (슬라이드 가져오기)**
-4. In the **Upload (업로드)** tab, drag and drop **`output/slides/slides.pptx`**
-5. Click **Select all slides (모든 슬라이드 선택) -> Import slides (슬라이드 가져오기)**
-6. A 16:9 widescreen dark-theme presentation deck is ready immediately.
+2. Click **Blank presentation**
+3. Select **File -> Import slides**
+4. Upload **`output/slides/slides.pptx`** and click **Select all slides -> Import slides**
+5. All slides and Speaker Notes are imported automatically.
 
 ### Option B: Google Apps Script Automation
-1. Visit [script.google.com](https://script.google.com) and create a **New project (새 프로젝트)**
+1. Visit [script.google.com](https://script.google.com) and create a **New project**
 2. Copy and paste the contents of `output/slides/create_google_slides.gs`
-3. Click **Run (실행)** in the top toolbar
-4. A new Google Slides presentation will be created in your Google Drive automatically.
+3. Click **Run** (`createWorkshopSlides`) to create the full deck in Google Drive.
 
 ---
 
-## 2. Standalone Web Presentation (Zero-Setup HTML)
+## 2. Standalone Web Presentation (Zero-Setup HTML with Timer & Speaker Notes)
 
-Present directly in any web browser without installing external slide software:
+Present directly in any web browser:
 ```bash
 open output/slides/index.html
 ```
 Keyboard shortcuts:
 - `Space` / `Right Arrow`: Next slide
 - `Left Arrow`: Previous slide
+- `N`: Toggle Speaker Notes drawer
+- `T` / `R`: Start-Pause / Reset {duration_minutes}-minute countdown timer
 - `F`: Toggle Fullscreen
-- `Home` / `End`: Jump to first / last slide
 
 ---
 
 ## 3. Marp Markdown & PDF Compilation
 
-Open `slides.md` with the VS Code Marp extension or compile to PDF using Marp CLI:
 ```bash
 npx @marp-team/marp-cli@latest output/slides/slides.md --pdf -o output/slides/slides.pdf
 ```
@@ -784,11 +994,11 @@ npx @marp-team/marp-cli@latest output/slides/slides.md --pdf -o output/slides/sl
 
     print(f"[OK] Presentation Slides generated successfully at: {out_path}")
     print(f"  - {marp_file.name} (Marp Markdown)")
-    print(f"  - {html_file.name} (Interactive Web Presentation)")
+    print(f"  - {html_file.name} (Interactive Web Presentation with Timer & Notes)")
     if has_pptx:
-        print(f"  - {pptx_file.name} (16:9 Google Slides / PowerPoint native .pptx)")
-    print(f"  - {gas_file.name} (Google Apps Script for Slides)")
-    print(f"  - README.md (with Google Slides import guide)")
+        print(f"  - {pptx_file.name} (16:9 Google Slides / PowerPoint native .pptx with Speaker Notes)")
+    print(f"  - {gas_file.name} (Full {len(deck_slides)}-Slide Google Apps Script)")
+    print("  - README.md (with Google Slides import guide)")
 
     if export_pdf:
         if shutil.which("npx"):
@@ -801,11 +1011,10 @@ npx @marp-team/marp-cli@latest output/slides/slides.md --pdf -o output/slides/sl
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Generate Workshop Presentation Slides (Google Slides, Marp & HTML)")
+    parser = argparse.ArgumentParser(description="Build presentation slides from Workshop Harness project")
     parser.add_argument("--target", required=True, help="Path to workshop project directory")
-    parser.add_argument("--output", default=None, help="Target output directory")
-    parser.add_argument("--export-pdf", action="store_true", help="Export to PDF using Marp CLI")
-
+    parser.add_argument("--output", default=None, help="Target output directory for slides")
+    parser.add_argument("--export-pdf", action="store_true", help="Export Marp slides to PDF via marp-cli")
     args = parser.parse_args()
     if not generate_slides(args.target, args.output, args.export_pdf):
         sys.exit(1)
