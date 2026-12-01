@@ -33,6 +33,7 @@ def init_workshop(
     name = re.sub(r"[^a-zA-Z0-9_-]", "-", project_dir.name).strip("-") or "workshop"
     stack = [s.strip().lower() for s in stack_str.split(",") if s.strip()] if stack_str else ["python"]
     final_lang = (lang or detect_prompt_language(topic or "")).lower()
+    topic_str_escaped = (topic or "").replace("\\", "\\\\").replace('"', '\\"')
 
     # Auto-infer Claude / OpenAI / EmbeddingGemma 2 / MCP / specific model from topic when caller left default stack and model_name unset
     if model_name is None and not any(k in stack for k in ["claude", "anthropic", "openai", "gpt", "gemini"]):
@@ -162,7 +163,7 @@ def init_workshop(
     workshop_pyproject = f"""[project]
 name = "{name}"
 version = "0.1.0"
-description = "Hands-on Workshop: {topic}"
+description = "Hands-on Workshop: {topic_str_escaped}"
 readme = "README.md"
 requires-python = "{requires_python}"
 dependencies = [
@@ -1705,7 +1706,7 @@ export const lookupServiceSloTool = new FunctionTool({{
 export const rootAgent = new LlmAgent({{
   name: "sre_coordinator",
   model: "{default_cloud_model}",
-  description: "Root ADK TypeScript coordinator for {topic}.",
+  description: "Root ADK TypeScript coordinator for {topic_str_escaped}.",
   instruction: "Use lookup_service_slo to inspect service SLO targets.",
   tools: [lookupServiceSloTool],
 }});
@@ -2501,10 +2502,10 @@ def lab2_structured_output(topic_name: str) -> WorkshopTaskResult:
 
 
 def main():
-    print("Welcome to the {topic} Workshop! Open workshop/03_labs/README.md to begin.")
+    print("Welcome to the {topic_str_escaped} Workshop! Open workshop/03_labs/README.md to begin.")
     msg = lab1_sanity_check("Hello from {name}")
     print(msg)
-    result = lab2_structured_output("{topic}")
+    result = lab2_structured_output("{topic_str_escaped}")
     print(json.dumps(asdict(result), indent=2, ensure_ascii=False))
 
 
@@ -2656,13 +2657,13 @@ def run_lab2_structured_output(topic_name: str) -> WorkshopTaskResult:
 
 def main():
     print("[Lab 01] Running Environment & Client Sanity Check...")
-    sanity_output = run_lab1_client_check("Verify {topic} workshop readiness.")
+    sanity_output = run_lab1_client_check("Verify {topic_str_escaped} workshop readiness.")
     print(sanity_output)
 
     print("\\n[Lab 02 & Lab 03] Running Structured Output & Agentic Pipeline...")
-    sample_vec = embed_with_embeddinggemma2("{topic}")
+    sample_vec = embed_with_embeddinggemma2("{topic_str_escaped}")
     print(f"[EmbeddingGemma 2 MRL Preview] model={default_local_embedding_model} sample_dims={{sample_vec[:4]}}")
-    result = run_lab2_structured_output("{topic}")
+    result = run_lab2_structured_output("{topic_str_escaped}")
     print(json.dumps(asdict(result), indent=2, ensure_ascii=False))
     print("\\nAll Workshop Labs Completed Successfully!")
 
@@ -2979,7 +2980,7 @@ except ImportError:
 root_agent = LlmAgent(
     name="adk_starter_coordinator",
     model={adk_workhorse_expr},
-    description="Starter ADK root_agent entry point for {topic}.",
+    description="Starter ADK root_agent entry point for {topic_str_escaped}.",
     instruction="Use lookup_service_slo to answer questions about microservice SLOs.",
     tools=[lookup_service_slo],
 )

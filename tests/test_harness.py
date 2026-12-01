@@ -496,6 +496,162 @@ class TestWorkshopHarness(unittest.TestCase):
         self.assertTrue((mcp_only_dir / "workshop" / "02_final" / "mcp_server.py").exists())
         self.assertTrue(harness_cli.test_workshop(str(mcp_only_dir)))
 
+    def test_14_facilitator_metadata_venue_signage_and_lab_checkpoints(self):
+        """Verify --event, --facilitator, --repo, --survey-url flow into workshop.json, Facilitator Kit, and labs."""
+        proj_dir = harness_cli.generate_from_prompt(
+            "90분짜리 Claude 에이전트 워크숍 만들어줘",
+            target_dir=str(self.temp_dir),
+            init_only=True,
+            facilitator="홍길동",
+            event_name="GDG DevFest Seoul 2026",
+            repo="gdg-seoul/claude-agent-lab",
+            survey_url="https://forms.gle/devfest2026",
+        )
+        manifest = json.loads((proj_dir / "workshop.json").read_text(encoding="utf-8"))
+        self.assertEqual(manifest["event"]["event_name"], "GDG DevFest Seoul 2026")
+        self.assertEqual(manifest["event"]["facilitator"], "홍길동")
+        self.assertEqual(manifest["event"]["repo"], "gdg-seoul/claude-agent-lab")
+        self.assertEqual(manifest["event"]["survey_url"], "https://forms.gle/devfest2026")
+
+        runbook = (proj_dir / "RUNBOOK.md").read_text(encoding="utf-8")
+        comms = (proj_dir / "docs" / "facilitator" / "EVENT_COMMS.md").read_text(encoding="utf-8")
+        venue = (proj_dir / "docs" / "facilitator" / "VENUE_CHECKLIST.md").read_text(encoding="utf-8")
+        signage = (proj_dir / "docs" / "facilitator" / "ROOM_SIGNAGE.md").read_text(encoding="utf-8")
+        cheatsheet = (proj_dir / "docs" / "facilitator" / "SPEAKER_CHEATSHEET.md").read_text(encoding="utf-8")
+        labs_readme = (proj_dir / "workshop" / "03_labs" / "README.md").read_text(encoding="utf-8")
+        lab2 = (proj_dir / "workshop" / "03_labs" / "02_lab_structured_outputs.md").read_text(encoding="utf-8")
+
+        self.assertIn("GDG DevFest Seoul 2026", runbook)
+        self.assertIn("홍길동", runbook)
+        self.assertIn("gdg-seoul/claude-agent-lab", comms)
+        self.assertIn("https://forms.gle/devfest2026", comms)
+        self.assertIn("D-7", venue)
+        self.assertIn("VENUE_WIFI_NAME", signage)
+        self.assertIn("python3 workshop/01_starter/main.py", cheatsheet)
+        self.assertIn("휴식", labs_readme)
+        self.assertIn("예상 출력 결과", lab2)
+        self.assertIn("챌린지", lab2)
+        self.assertTrue(harness_cli.doctor_workshop(str(proj_dir)))
+
+    def test_15_slides_manifest_sync_presenter_and_ko(self):
+        """Verify slides sync with 90-min KO Claude workshop, presenter timer/notes, PPTX notes, and full GAS deck."""
+        proj_dir = harness_cli.generate_from_prompt(
+            "클로드 최신 모델로 90분 워크숍 만들어줘",
+            target_dir=str(self.temp_dir),
+            init_only=True,
+            repo="my-org/claude-ko-90",
+            facilitator="김퍼실",
+            event_name="Build with AI Korea",
+        )
+        self.assertTrue(harness_cli.build_slides(str(proj_dir)))
+        slides_dir = proj_dir / "output" / "slides"
+        slides_md = (slides_dir / "slides.md").read_text(encoding="utf-8")
+        index_html = (slides_dir / "index.html").read_text(encoding="utf-8")
+        gas_txt = (slides_dir / "create_google_slides.gs").read_text(encoding="utf-8")
+
+        self.assertIn("90m", slides_md)
+        self.assertIn("ANTHROPIC_API_KEY", slides_md)
+        self.assertNotIn("GEMINI_API_KEY", slides_md)
+        self.assertNotIn("JAICHANGPARK", slides_md)
+        self.assertIn("세션 타임라인", slides_md)
+        self.assertIn("timerDisplay", index_html)
+        self.assertIn("notesDrawer", index_html)
+        self.assertIn("90:00", index_html)
+        self.assertIn("slidesSpec", gas_txt)
+        self.assertIn("getSpeakerNotesShape", gas_txt)
+
+        from pptx import Presentation
+
+        prs = Presentation(str(slides_dir / "slides.pptx"))
+        self.assertGreaterEqual(len(prs.slides), 8)
+        self.assertTrue(bool(prs.slides[0].notes_slide.notes_text_frame.text.strip()))
+
+    def test_16_dual_pdf_markdown_rendering(self):
+        """Verify build_pdf produces separate Attendee Handout and Facilitator Kit PDFs readable by PyMuPDF."""
+        import fitz
+
+        proj_dir = harness_cli.generate_from_prompt(
+            "90분짜리 OpenAI GPT 에이전트 워크숍 만들어줘",
+            target_dir=str(self.temp_dir),
+            init_only=True,
+            event_name="AI Summit 2026",
+            repo="ai-summit/openai-lab",
+        )
+        harness_cli.audit_persona_loop("90분짜리 OpenAI GPT 에이전트 워크숍", str(proj_dir))
+        self.assertTrue(harness_cli.build_pdf(str(proj_dir)))
+
+        pdf_dir = proj_dir / "output" / "pdf"
+        prep_pdf = pdf_dir / f"{proj_dir.name}-prep-guide.pdf"
+        fac_pdf = pdf_dir / f"{proj_dir.name}-facilitator-kit.pdf"
+        self.assertTrue(prep_pdf.exists() and prep_pdf.stat().st_size > 1000)
+        self.assertTrue(fac_pdf.exists() and fac_pdf.stat().st_size > 1000)
+
+        with fitz.open(str(prep_pdf)) as doc_att:
+            self.assertGreaterEqual(len(doc_att), 3)
+        with fitz.open(str(fac_pdf)) as doc_fac:
+            self.assertGreaterEqual(len(doc_fac), 3)
+
+    def test_17_colab_codelabs_manifest_mcp_and_yaml_escape(self):
+        """Verify Colab manifest repo/MCP/non-Python support and Open Codelabs safe YAML escaping."""
+        # 1. Topic with quotes + MCP stack
+        mcp_dir = harness_cli.init_workshop(
+            name="mcp-quoted-lab",
+            topic='Build "Production" MCP Tools: FastMCP & ADK',
+            target_dir=str(self.temp_dir),
+            stack_str="python,mcp",
+            repo="my-org/mcp-quoted-lab",
+            survey_url="https://forms.gle/mcp-survey",
+        )
+        self.assertTrue(harness_cli.export_codelab(str(mcp_dir)))
+        self.assertTrue(harness_cli.export_colab(str(mcp_dir)))
+
+        codelab_yaml = (mcp_dir / "output" / "open-codelabs" / "codelab.yaml").read_text(encoding="utf-8")
+        self.assertIn('description: "Build \\"Production\\" MCP Tools: FastMCP & ADK"', codelab_yaml)
+        self.assertIn("https://github.com/my-org/mcp-quoted-lab", codelab_yaml)
+        self.assertNotIn("JAICHANGPARK/workshop-harness", codelab_yaml)
+        self.assertIn("duration:", codelab_yaml)
+
+        starter_nb = (mcp_dir / "output" / "colab" / "workshop_starter.ipynb").read_text(encoding="utf-8")
+        self.assertIn("my-org/mcp-quoted-lab", starter_nb)
+        self.assertIn("mcp[cli]", starter_nb)
+        self.assertTrue(harness_cli.test_workshop(str(mcp_dir)))
+
+        # 2. Non-Python (TypeScript) companion notebook
+        ts_dir = harness_cli.init_workshop(
+            name="ts-companion-lab",
+            topic="TypeScript Gemini Agents",
+            target_dir=str(self.temp_dir),
+            stack_str="typescript,openai",
+            repo="my-org/ts-companion-lab",
+        )
+        self.assertTrue(harness_cli.export_colab(str(ts_dir)))
+        ts_nb = (ts_dir / "output" / "colab" / "workshop_starter.ipynb").read_text(encoding="utf-8")
+        self.assertIn("codespaces.new/my-org/ts-companion-lab", ts_nb)
+        self.assertTrue(harness_cli.test_workshop(str(ts_dir)))
+
+    def test_18_rebuild_workflow_and_doctor_sync(self):
+        """Verify rebuild_workshop re-syncs RUNBOOK, Slides, Colab, Open Codelabs, and dual PDFs from workshop.json."""
+        proj_dir = harness_cli.generate_from_prompt(
+            "Gemini 4 Hydrogen으로 60분 워크숍 만들어줘",
+            target_dir=str(self.temp_dir),
+            init_only=True,
+        )
+        # Update workshop.json after initial generation (change duration 60 -> 90 and set real event/repo)
+        manifest_path = proj_dir / "workshop.json"
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        manifest["duration_minutes"] = 90
+        manifest["event"]["event_name"] = "Updated Summit 2026"
+        manifest["event"]["repo"] = "updated-org/ws-90"
+        manifest["event"]["survey_url"] = "https://forms.gle/updated90"
+        manifest_path.write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+        self.assertTrue(harness_cli.rebuild_workshop(str(proj_dir), refresh_facilitator=True))
+        self.assertIn("총 90분", (proj_dir / "RUNBOOK.md").read_text(encoding="utf-8"))
+        self.assertIn("90m", (proj_dir / "output" / "slides" / "slides.md").read_text(encoding="utf-8"))
+        self.assertIn("Updated Summit 2026", (proj_dir / "output" / "slides" / "slides.md").read_text(encoding="utf-8"))
+        self.assertIn("updated-org/ws-90", (proj_dir / "output" / "colab" / "workshop_starter.ipynb").read_text(encoding="utf-8"))
+        self.assertTrue((proj_dir / "output" / "pdf" / f"{proj_dir.name}-facilitator-kit.pdf").exists())
+
 
 if __name__ == "__main__":
     unittest.main()

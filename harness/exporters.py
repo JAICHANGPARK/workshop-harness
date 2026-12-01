@@ -3,12 +3,14 @@
 harness/exporters.py - PDF, Open Codelabs, Google Colab, Presentation Slides & 9-Step Orchestrator
 """
 
+import json
 import shutil
 import subprocess
 import sys
 from pathlib import Path
 
-from .auditors import audit_compatibility, audit_models, audit_persona_loop, audit_typography
+from .auditors import audit_compatibility, audit_models, audit_persona_loop, audit_typography, doctor_workshop
+from .facilitator import generate_facilitator_kit, render_runbook
 from .registry import HARNESS_ROOT, MODEL_REGISTRY, TEMPLATES_DIR, ensure_uv_dependencies
 from .router import parse_natural_prompt
 from .scaffolder import init_workshop
@@ -280,3 +282,108 @@ def generate_from_prompt(
         repo=repo,
         survey_url=survey_url,
     )
+
+
+def rebuild_workshop(target_dir: str, refresh_facilitator: bool = False) -> bool:
+    """Re-sync all exported bundles (Codelabs, Colab, Slides, PDFs, Audit) from workshop.json without touching lab code."""
+    target = Path(target_dir).resolve()
+    if not target.exists():
+        print(f"❌ Error: Target directory '{target}' does not exist.")
+        return False
+    manifest_path = target / "workshop.json"
+    if not manifest_path.exists():
+        print(f"❌ Error: '{manifest_path}' not found. Run `init` or `prompt` first.")
+        return False
+
+    try:
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except Exception as exc:
+        print(f"❌ Error reading '{manifest_path}': {exc}")
+        return False
+
+    name = manifest.get("name") or target.name
+    topic = manifest.get("topic") or "Hands-on Workshop"
+    lang = (manifest.get("lang") or "en").lower()
+    stack = manifest.get("stack") or ["python"]
+    stack_str = ",".join(stack)
+    duration_minutes = int(manifest.get("duration_minutes") or 60)
+    provider_label = manifest.get("provider_label") or "Google GenAI"
+    primary_api_key_env = manifest.get("primary_api_key_env") or "GEMINI_API_KEY"
+    models_cfg = manifest.get("models") or {}
+    default_cloud = models_cfg.get("cloud") or "gemini-4-hydrogen"
+    default_flagship = models_cfg.get("flagship") or "gemini-4-carbon"
+    default_local = models_cfg.get("local") or "gemma4:e4b"
+    default_local_emb = models_cfg.get("local_embedding") or "embeddinggemma-2"
+    ev = manifest.get("event") or {}
+    facilitator = ev.get("facilitator")
+    event_name = ev.get("event_name")
+    repo = ev.get("repo")
+    survey_url = ev.get("survey_url")
+
+    print("=" * 70)
+    print(f"🔄 Rebuilding Workshop Bundles for '{name}' ({duration_minutes}m, lang={lang})")
+    print("=" * 70)
+
+    ensure_uv_dependencies()
+
+    if refresh_facilitator:
+        print("\n[Step 1/6] Refreshing RUNBOOK.md & docs/facilitator/ from workshop.json...")
+        runbook_md = render_runbook(
+            name=name,
+            topic=topic,
+            stack_str=stack_str,
+            provider_label=provider_label,
+            primary_api_key_env=primary_api_key_env,
+            default_cloud_model=default_cloud,
+            default_flagship_model=default_flagship,
+            default_local_model=default_local,
+            default_local_embedding_model=default_local_emb,
+            duration_minutes=duration_minutes,
+            lang=lang,
+            facilitator=facilitator,
+            event_name=event_name,
+            repo=repo,
+            survey_url=survey_url,
+        )
+        (target / "RUNBOOK.md").write_text(runbook_md, encoding="utf-8")
+        generate_facilitator_kit(
+            project_dir=target,
+            name=name,
+            topic=topic,
+            stack=stack,
+            provider_label=provider_label,
+            primary_api_key_env=primary_api_key_env,
+            default_cloud_model=default_cloud,
+            default_flagship_model=default_flagship,
+            default_local_model=default_local,
+            duration_minutes=duration_minutes,
+            lang=lang,
+            facilitator=facilitator,
+            event_name=event_name,
+            repo=repo,
+            survey_url=survey_url,
+        )
+
+    print("\n[Step 2/6] Auditing Model Currency & Typography...")
+    audit_models(str(target), fix=True)
+    audit_typography(str(target), fix=True)
+
+    print("\n[Step 3/6] Re-exporting Open Codelabs & Google Colab...")
+    if not export_codelab(str(target)):
+        return False
+    if not export_colab(str(target), repo=repo):
+        return False
+
+    print("\n[Step 4/6] Rebuilding Presentation Slides...")
+    if not build_slides(str(target)):
+        return False
+
+    print("\n[Step 5/6] Refreshing 4-Persona Audit & Dual PDFs...")
+    audit_persona_loop(topic, str(target))
+    if not build_pdf(str(target)):
+        return False
+
+    print("\n[Step 6/6] Running Integrity Test & Stage-Readiness Doctor...")
+    if not test_workshop(str(target)):
+        return False
+    return doctor_workshop(str(target))

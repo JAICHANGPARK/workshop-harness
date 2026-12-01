@@ -637,6 +637,7 @@ def doctor_workshop(target_dir: str = None) -> bool:
 
     manifest_path = target / "workshop.json"
     manifest_ok = False
+    manifest = {}
     if manifest_path.exists():
         try:
             manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
@@ -650,10 +651,11 @@ def doctor_workshop(target_dir: str = None) -> bool:
     _rec("Attendee setup guide (SETUP_GUIDE.md)", (target / "SETUP_GUIDE.md").exists(), True)
     _rec("Facilitator runbook (RUNBOOK.md)", (target / "RUNBOOK.md").exists(), True)
     _rec(
-        "Facilitator kit (EVENT_COMMS.md, TA_PLAYBOOK.md, SPEAKER_CHEATSHEET.md)",
-        (target / "docs" / "facilitator" / "EVENT_COMMS.md").exists()
-        and (target / "docs" / "facilitator" / "TA_PLAYBOOK.md").exists()
-        and (target / "docs" / "facilitator" / "SPEAKER_CHEATSHEET.md").exists(),
+        "Facilitator kit (EVENT_COMMS, TA_PLAYBOOK, SPEAKER_CHEATSHEET, VENUE_CHECKLIST, ROOM_SIGNAGE)",
+        all(
+            (target / "docs" / "facilitator" / fn).exists()
+            for fn in ["EVENT_COMMS.md", "TA_PLAYBOOK.md", "SPEAKER_CHEATSHEET.md", "VENUE_CHECKLIST.md", "ROOM_SIGNAGE.md"]
+        ),
         True,
     )
     _rec("GitHub Codespaces DevContainer (.devcontainer/devcontainer.json)", (target / ".devcontainer" / "devcontainer.json").exists(), True)
@@ -669,11 +671,40 @@ def doctor_workshop(target_dir: str = None) -> bool:
         gi_ok = ".env" in gi_lines
     _rec("Secret protection (.gitignore blocks .env)", gi_ok, True)
 
-    pdf_files = list((target / "output" / "pdf").glob("*.pdf")) if (target / "output" / "pdf").exists() else []
-    _rec("PDF Handout (output/pdf/*.pdf)", bool(pdf_files), False)
+    pdf_dir = target / "output" / "pdf"
+    prep_pdfs = list(pdf_dir.glob("*-prep-guide.pdf")) if pdf_dir.exists() else []
+    fac_pdfs = list(pdf_dir.glob("*-facilitator-kit.pdf")) if pdf_dir.exists() else []
+    _rec("Attendee PDF Handout (output/pdf/*-prep-guide.pdf)", bool(prep_pdfs), False)
+    _rec("Facilitator Kit PDF (output/pdf/*-facilitator-kit.pdf)", bool(fac_pdfs), False)
     _rec("Google Colab Notebooks (output/colab/)", (target / "output" / "colab" / "workshop_starter.ipynb").exists(), False)
     _rec("Open Codelabs Bundle (output/open-codelabs/codelab.yaml)", (target / "output" / "open-codelabs" / "codelab.yaml").exists(), False)
     _rec("Presentation Slides (output/slides/index.html)", (target / "output" / "slides" / "index.html").exists(), False)
+
+    # Timeline sync check between workshop.json, RUNBOOK.md, and slides.md
+    dur_val = manifest.get("duration_minutes")
+    slides_md_path = target / "output" / "slides" / "slides.md"
+    runbook_path = target / "RUNBOOK.md"
+    if dur_val and slides_md_path.exists() and runbook_path.exists():
+        end_marker = f"{int(dur_val):02d}m"
+        rb_txt = runbook_path.read_text(encoding="utf-8", errors="ignore")
+        sl_txt = slides_md_path.read_text(encoding="utf-8", errors="ignore")
+        synced = (end_marker in rb_txt) and (end_marker in sl_txt)
+        _rec(
+            f"Timeline sync ({dur_val}m in RUNBOOK.md & slides.md)",
+            synced,
+            False,
+            "in sync" if synced else "drift detected - run: rebuild --target . --refresh-facilitator",
+        )
+
+    # Stage placeholder reminder
+    ev = manifest.get("event") or {}
+    unfilled = []
+    if "YOUR_ORG/" in str(ev.get("repo", "")):
+        unfilled.append("repo")
+    if "YOUR_SURVEY_ID" in str(ev.get("survey_url", "")):
+        unfilled.append("survey_url")
+    if unfilled:
+        print(f"  [INFO] Stage placeholders remaining in workshop.json ({', '.join(unfilled)}): fill before going on stage and run `rebuild --target . --refresh-facilitator`.")
 
     all_required_ok = all(ok for ok, req in checks if req)
     print("=" * 72)

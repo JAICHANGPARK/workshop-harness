@@ -294,11 +294,22 @@ def test_code_execution(target_dir: Path):
     # Verify exported presentation slides if present
     slides_dir = target_dir / "output" / "slides"
     if slides_dir.exists():
-        if (slides_dir / "slides.md").exists() and (slides_dir / "index.html").exists():
+        gas_file = slides_dir / "create_google_slides.gs"
+        if (slides_dir / "slides.md").exists() and (slides_dir / "index.html").exists() and gas_file.exists() and gas_file.stat().st_size > 0:
             print("✅ output/slides presentation deck check: PASSED")
         else:
-            print("❌ output/slides presentation deck check: FAILED (Missing slides.md or index.html)")
+            print("❌ output/slides presentation deck check: FAILED (Missing slides.md, index.html, or create_google_slides.gs)")
             passed = False
+
+    # Log dual PDF handouts if present
+    pdf_dir = target_dir / "output" / "pdf"
+    if pdf_dir.exists():
+        prep_pdfs = list(pdf_dir.glob("*-prep-guide.pdf"))
+        fac_pdfs = list(pdf_dir.glob("*-facilitator-kit.pdf"))
+        if prep_pdfs:
+            print(f"✅ output/pdf attendee handout check: PASSED ({prep_pdfs[0].name})")
+        if fac_pdfs:
+            print(f"✅ output/pdf facilitator kit check: PASSED ({fac_pdfs[0].name})")
 
     return passed
 

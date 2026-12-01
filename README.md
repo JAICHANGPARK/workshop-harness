@@ -7,7 +7,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![uv Powered](https://img.shields.io/badge/python%20package%20manager-uv-de1f88.svg)](https://astral.sh/uv)
 [![Python 3.9+](https://img.shields.io/badge/python-3.9+-blue.svg)](https://www.python.org/downloads/)
-[![Antigravity Skills](https://img.shields.io/badge/Antigravity-21%20Agent%20Skills-purple.svg)](https://github.com/JAICHANGPARK)
+[![Antigravity Skills](https://img.shields.io/badge/Antigravity-22%20Agent%20Skills-purple.svg)](https://github.com/JAICHANGPARK)
 [![Release](https://img.shields.io/badge/release-v2026.11.13-green.svg)](https://github.com/JAICHANGPARK/workshop-harness/releases)
 
 Languages: [English](./README.md) | [Korean](./README_KR.md) | [Japanese](./README_JA.md) | [Chinese](./README_ZH.md)
@@ -19,7 +19,7 @@ Languages: [English](./README.md) | [Korean](./README_KR.md) | [Japanese](./READ
 
 ## Overview
 
-Workshop Harness is an AI Agent Harness, 21-Skill Suite, and CLI Automation Toolkit powered by **Astral uv**. It is designed for event organizers, speakers, and TAs orchestrating technical workshops, Build with AI (BWAI) events, DevFests, and hands-on coding labs.
+Workshop Harness is an AI Agent Harness, 22-Skill Suite, and CLI Automation Toolkit powered by **Astral uv**. It is designed for event organizers, speakers, and TAs orchestrating technical workshops, Build with AI (BWAI) events, DevFests, and hands-on coding labs.
 
 It standardizes the proven architecture and operational battle-tested workflows from real-world events including:
 - [Build with AI Seoul 2026](https://github.com/JAICHANGPARK/2026-bwai-seoul)
@@ -127,13 +127,13 @@ Workshop Harness adopts the open **[AGENTS.md specification](https://agents.md/)
 | **Attendee Capacity per TA** | **1 : 6 Attendees** | **1 : 25~30 Attendees** | **4-5x Support Capacity** | `live-debug-assistant` |
 | **Live Debugging MTTR** | **18 Min / Case** | **0.5 Min (30s) / Case** | **36x Faster Resolution** | `live-debug-assistant` |
 | **Live Session Delays** | **~35 Min Avg** | **< 3 Min** | **91.4% Delay Reduction** | `cross-architecture-checker` |
-| **Facilitator Labor Savings** | 100% Baseline | **15 Hours Saved** | **~2 Days Saved / Workshop** | All 21 Skills |
+| **Facilitator Labor Savings** | 100% Baseline | **15 Hours Saved** | **~2 Days Saved / Workshop** | All 22 Skills |
 
 > **Facilitator Live Debugging Tip**: When an attendee hits a terminal error during a live lab, invoking `live-debug-assistant` generates a 10-second hotfix command for immediate 30-second resolution.
 
 ---
 
-## 21 Specialized Agent Skills Specification
+## 22 Specialized Agent Skills Specification
 
 | # | Skill Name | Input / Trigger | Output & Artifacts | Primary Role |
 |---|---|---|---|---|
@@ -158,6 +158,7 @@ Workshop Harness adopts the open **[AGENTS.md specification](https://agents.md/)
 | 19 | [`flutter-workshop-builder`](skills/flutter-workshop-builder/SKILL.md) | Flutter topic & stack | Flutter 3.x + `google_generative_ai` scaffolds | Builds cross-platform Flutter GenAI workshops with Material 3 and Flutter Web fallback |
 | 20 | [`a2ui-workshop-builder`](skills/a2ui-workshop-builder/SKILL.md) | A2UI / GenUI topic | `genui` + `WidgetCatalog` + `SurfaceController` | Builds cutting-edge Generative UI and A2UI declarative JSON streaming interactive workshops |
 | 21 | [`agents-cli-workshop-builder`](skills/agents-cli-workshop-builder/SKILL.md) | ADLC & `google-agents-cli` | 7 official ADLC skills, synthetic evals, Cloud Run / Agent Runtime deploy | Builds end-to-end Agent Development Lifecycle (ADLC) workshops using `google-agents-cli` (`google/agents-cli`) |
+| 22 | [`eli5`](skills/eli5/SKILL.md) | Any topic or error | Physical analogy + visual diagram | Concise Explain-Like-I'm-5 breakdown for live Q&A and onboarding |
 
 ---
 
@@ -224,6 +225,11 @@ uv run harness_cli.py build-slides --target my-bwai-workshop
 # 10. Export Google Colab notebooks (.ipynb) & Open Codelabs bundle
 uv run harness_cli.py export-colab --target my-bwai-workshop
 uv run harness_cli.py export-codelab --target my-bwai-workshop --push
+
+# 11. Facilitator Metadata, Stage-Readiness Doctor & Post-Edit Rebuild
+uv run harness_cli.py prompt "90-min Claude RAG workshop" --event "DevFest Seoul 2026" --facilitator "Jane Doe" --repo "gdg-seoul/claude-rag" --survey-url "https://forms.gle/example"
+uv run harness_cli.py rebuild --target my-bwai-workshop --refresh-facilitator
+uv run harness_cli.py doctor --target my-bwai-workshop
 ```
 
 ---
@@ -240,7 +246,8 @@ my-workshop-repo/
 ├── .env.sample                         # Sample environment variables (GEMINI_API_KEY)
 ├── .gitignore                          # Credential & build artifact hygiene rules
 ├── SETUP_GUIDE.md         # Integrated pre-workshop setup guide
-├── docs/                               # Detailed documentation (00 to 20)
+├── docs/                               # Detailed documentation & Facilitator Kit
+│   ├── facilitator/                    # EVENT_COMMS, TA_PLAYBOOK, SPEAKER_CHEATSHEET, VENUE_CHECKLIST, ROOM_SIGNAGE
 │   ├── 00-architecture-compatibility-matrix.md # Architecture fallback matrix
 │   ├── 00-persona-loop-review-report.md# Multi-persona loop review report
 │   ├── 01-hardware-and-env.md          # Hardware & local LLM port guide

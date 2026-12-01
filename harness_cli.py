@@ -33,6 +33,7 @@ from harness import (
     init_workshop,
     list_models,
     parse_natural_prompt,
+    rebuild_workshop,
     sanitize_no_em_dash,
     test_colab,
     test_workshop,
@@ -41,7 +42,7 @@ from harness import (
 
 def main():
     known_commands = {
-        "prompt", "from-prompt", "init", "generate-all", "list-models", "doctor",
+        "prompt", "from-prompt", "init", "generate-all", "rebuild", "sync", "list-models", "doctor",
         "audit-models", "audit-typography", "audit-compat", "audit-loop",
         "test", "build-pdf", "export-codelab", "export-colab", "test-colab", "build-slides",
     }
@@ -164,6 +165,19 @@ def main():
     slides_parser.add_argument("--target", required=True, help="Path to workshop project directory")
     slides_parser.add_argument("--output", default=None, help="Target output directory for slide deck")
     slides_parser.add_argument("--export-pdf", action="store_true", help="Export slides to PDF using Marp CLI")
+
+    # rebuild / sync command (Post-edit facilitator bundle re-sync)
+    rebuild_parser = subparsers.add_parser(
+        "rebuild",
+        aliases=["sync"],
+        help="Re-sync slides, Colab, Open Codelabs, and dual PDFs from workshop.json and edited labs",
+    )
+    rebuild_parser.add_argument("--target", required=True, help="Path to workshop project directory")
+    rebuild_parser.add_argument(
+        "--refresh-facilitator",
+        action="store_true",
+        help="Also regenerate RUNBOOK.md and docs/facilitator/* from workshop.json",
+    )
 
     args = parser.parse_args()
 
@@ -293,6 +307,9 @@ def main():
             sys.exit(1)
     elif args.command == "build-slides":
         if not build_slides(args.target, args.output, args.export_pdf):
+            sys.exit(1)
+    elif args.command in ("rebuild", "sync"):
+        if not rebuild_workshop(args.target, refresh_facilitator=args.refresh_facilitator):
             sys.exit(1)
     else:
         parser.print_help()

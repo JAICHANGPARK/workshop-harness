@@ -21,6 +21,7 @@ from .exporters import (
     export_colab,
     generate_all,
     generate_from_prompt,
+    rebuild_workshop,
     test_colab,
     test_workshop,
 )
@@ -67,4 +68,5 @@ __all__ = [
     "build_slides",
     "generate_all",
     "generate_from_prompt",
+    "rebuild_workshop",
 ]

@@ -4,6 +4,25 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [v2026.12.01] - 2026-12-01
+
+### Added & Improved (Facilitator-Readiness Overhaul)
+
+- **Facilitator Metadata, Venue Ops Kit & Lab Checkpoints (`harness/facilitator.py`, `harness/scaffolder.py`, `harness_cli.py`)**:
+  - Added `--event`, `--facilitator`, `--repo`, and `--survey-url` CLI options and persisted `event` metadata inside `workshop.json` (`schema_version: "1.1"`).
+  - Added `docs/facilitator/VENUE_CHECKLIST.md` (D-7/D-1/T-60m/T-10m ops) and `docs/facilitator/ROOM_SIGNAGE.md` (lobby welcome board & sticky-note help protocol), plus stack-aware `SPEAKER_CHEATSHEET.md` and `TA_PLAYBOOK.md`.
+  - Synced `workshop/03_labs/README.md` minute ranges 1:1 with `RUNBOOK.md` and added Expected Output, Checkpoint Recovery, and Bonus Challenge sections to lab guides.
+- **Manifest-Synced & Stage-Ready Slides (`scripts/build_slides.py`)**:
+  - Synced Marp `slides.md`, `index.html`, `slides.pptx`, and `create_google_slides.gs` with `workshop.json` (`duration_minutes`, `stack`, `lang`, `primary_api_key_env`, `event`), added a built-in stage countdown timer (`T`/`R`) and toggleable Speaker Notes drawer (`N`) in `index.html`, PPTX speaker notes, and full multi-slide Google Apps Script generation.
+- **Dual Publication-Quality PDFs (`templates/pdf-templates/generate_prep_pdf.py`)**:
+  - Added a full Markdown block parser (pipe tables, fenced code blocks, callouts, lists, inline code, page footers) and split output into an Attendee Handout (`*-prep-guide.pdf`) and a Facilitator & TA Field Packet (`*-facilitator-kit.pdf`).
+- **Manifest-Driven Colab & Open Codelabs Exporters (`scripts/export_colab.py`, `scripts/export_open_codelabs.py`)**:
+  - Added `workshop.json` repo/provider/MCP/non-Python companion notebook support in `export_colab.py` and safe YAML double-quote escaping (`_yaml_quote`) + dynamic step durations/materials in `export_open_codelabs.py`.
+- **Post-Edit `rebuild` Workflow & Enhanced `doctor` (`harness/exporters.py`, `harness/auditors.py`, `harness_cli.py`)**:
+  - Added `harness_cli.py rebuild --target <dir> [--refresh-facilitator]` (alias `sync`) to re-sync all exported bundles after editing `workshop.json` or labs, plus timeline-sync and stage-placeholder checks in `doctor`.
+
+---
+
 ## [v2026.11.14] - 2026-11-14
 
 ### Changed & Improved
