@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 """
 export_open_codelabs.py - Converts a Workshop Harness project into an Open Codelabs bundle & pushes via `oc` CLI.
+Synced with workshop.json (event, facilitator, repo, survey_url, duration_minutes) and safe YAML string quoting.
 """
 
-import sys
-import os
-import re
-import json
 import argparse
+import json
+import re
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 
@@ -28,6 +28,11 @@ def sanitize_codelab_markdown(text: str) -> str:
     return text
 
 
+def _yaml_quote(value: str) -> str:
+    """Safely encode a string as a double-quoted YAML 1.2 scalar."""
+    return json.dumps(sanitize_no_em_dash(str(value or "")), ensure_ascii=False)
+
+
 def export_to_open_codelabs(target_dir: str, output_dir: str = None, push: bool = False):
     target = Path(target_dir).resolve()
     if not target.exists():
@@ -38,18 +43,26 @@ def export_to_open_codelabs(target_dir: str, output_dir: str = None, push: bool 
     steps_path = out_path / "steps"
     steps_path.mkdir(parents=True, exist_ok=True)
 
-    # Read workshop title / topic (workshop.json manifest first, fallback to README.md)
+    # Read workshop metadata from workshop.json first, fallback to README.md
     manifest_path = target / "workshop.json"
     readme_path = target / "README.md"
     title = target.name
     description = f"Hands-on Workshop generated from {target.name}"
     author = "Workshop Facilitator"
+    duration_minutes = 60
+    repo = f"YOUR_ORG/{target.name}"
+    survey_url = None
 
     if manifest_path.exists():
         try:
-            manifest_data = json.loads(manifest_path.read_text(encoding="utf-8"))
-            title = manifest_data.get("name") or title
-            description = manifest_data.get("topic") or description
+            m = json.loads(manifest_path.read_text(encoding="utf-8"))
+            title = m.get("name") or title
+            description = m.get("topic") or description
+            duration_minutes = int(m.get("duration_minutes") or 60)
+            ev = m.get("event") or {}
+            author = ev.get("facilitator") or author
+            repo = ev.get("repo") or repo
+            survey_url = ev.get("survey_url")
         except Exception:
             pass
     elif readme_path.exists():
@@ -71,7 +84,6 @@ def export_to_open_codelabs(target_dir: str, output_dir: str = None, push: bool 
     if guide_file.exists():
         guide_content = guide_file.read_text(encoding="utf-8")
     else:
-        # Fallback combining prerequisites and env
         prereq = target / "docs" / "02-prerequisites.md"
         env_doc = target / "docs" / "01-hardware-and-env.md"
         if prereq.exists():
@@ -100,7 +112,6 @@ def export_to_open_codelabs(target_dir: str, output_dir: str = None, push: bool 
             steps_meta.append({"title": step_title, "file": f"steps/{filename}"})
     elif labs_file.exists():
         labs_content = sanitize_codelab_markdown(labs_file.read_text(encoding="utf-8"))
-        # Split by level 2 headings "## Lab ..." or "## Step ..."
         sections = re.split(r"(?=\n##\s+)", "\n" + labs_content)
         step_idx = 1
         for sec in sections:
@@ -116,45 +127,59 @@ def export_to_open_codelabs(target_dir: str, output_dir: str = None, push: bool 
                 step_idx += 1
 
     if not steps_meta:
-        # Default placeholder step if labs file not parsed
         step_filename = "step_01.md"
         (steps_path / step_filename).write_text(
             "# Lab 01: Getting Started\n\nOpen `workshop/01_starter` and inspect main code.",
-            encoding="utf-8"
+            encoding="utf-8",
         )
         steps_meta.append({"title": "Lab 01: Getting Started", "file": f"steps/{step_filename}"})
 
-    # Write codelab.yaml manifest
+    # Assign proportional step durations matching session duration_minutes
+    per_step_min = max(5, round((duration_minutes * 0.75) / max(1, len(steps_meta))))
+
+    repo_url = f"https://github.com/{repo}"
+    colab_url = f"https://colab.research.google.com/github/{repo}/blob/main/output/colab/workshop_starter.ipynb"
+
     manifest_lines = [
         "version: 1",
-        f'title: "{title}"',
-        f'description: "{description}"',
-        f'author: "{author}"',
+        f"title: {_yaml_quote(title)}",
+        f"description: {_yaml_quote(description)}",
+        f"author: {_yaml_quote(author)}",
         "is_public: true",
         "quiz_enabled: false",
         "require_quiz: false",
         "require_feedback: true",
         "require_submission: false",
         'guide_markdown: "guide.md"',
-        "steps:"
+        "steps:",
     ]
     for s in steps_meta:
-        manifest_lines.append(f'  - title: "{s["title"]}"')
-        manifest_lines.append(f'    file: "{s["file"]}"')
+        manifest_lines.append(f"  - title: {_yaml_quote(s['title'])}")
+        manifest_lines.append(f"    file: {_yaml_quote(s['file'])}")
+        manifest_lines.append(f"    duration: {per_step_min}")
 
     manifest_lines.extend([
         "materials:",
-        '  - title: "Starter Code & Workshop Repo"',
+        '  - title: "Workshop Repository & Starter Code"',
         '    type: "link"',
-        '    url: "https://github.com/JAICHANGPARK/workshop-harness"'
+        f"    url: {_yaml_quote(repo_url)}",
+        '  - title: "Google Colab Starter Notebook"',
+        '    type: "link"',
+        f"    url: {_yaml_quote(colab_url)}",
     ])
+    if survey_url:
+        manifest_lines.extend([
+            '  - title: "Post-Session Feedback Survey"',
+            '    type: "link"',
+            f"    url: {_yaml_quote(survey_url)}",
+        ])
 
     manifest_content = "\n".join(manifest_lines) + "\n"
-    manifest_path = out_path / "codelab.yaml"
-    manifest_path.write_text(sanitize_no_em_dash(manifest_content), encoding="utf-8")
+    manifest_out = out_path / "codelab.yaml"
+    manifest_out.write_text(sanitize_no_em_dash(manifest_content), encoding="utf-8")
 
     print(f"[OK] Exported Open Codelabs Bundle to: {out_path}")
-    print(f"   Manifest: {manifest_path}")
+    print(f"   Manifest: {manifest_out}")
     print(f"   Guide: {out_path / 'guide.md'}")
     print(f"   Steps: {len(steps_meta)} step files created in {steps_path}")
 
@@ -166,7 +191,7 @@ def export_to_open_codelabs(target_dir: str, output_dir: str = None, push: bool 
             return True
 
         print("[INFO] Pushing manifest bundle to Open Codelabs via `oc codelab push`...")
-        cmd = [oc_bin, "codelab", "push", "--manifest", str(manifest_path)]
+        cmd = [oc_bin, "codelab", "push", "--manifest", str(manifest_out)]
         res = subprocess.run(cmd, check=False)
         if res.returncode == 0:
             print("[OK] Open Codelabs push completed successfully.")
