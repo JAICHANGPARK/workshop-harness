@@ -201,6 +201,17 @@ def test_code_execution(target_dir: Path):
                 print(f"❌ workshop/{stage}/mcp_server.py --check: FAILED ({res.stderr.strip()})")
                 passed = False
 
+    # Verify Gemini 4 Live session modules if present
+    for stage in ["01_starter", "02_final"]:
+        live_py = target_dir / "workshop" / stage / "live_session.py"
+        if live_py.exists():
+            res = subprocess.run([sys.executable, str(live_py), "--check"], capture_output=True, text=True)
+            if res.returncode == 0:
+                print(f"✅ workshop/{stage}/live_session.py --check: PASSED")
+            else:
+                print(f"❌ workshop/{stage}/live_session.py --check: FAILED ({res.stderr.strip()})")
+                passed = False
+
     # Verify ADK agent.py modules if present
     for stage in ["01_starter", "02_final"]:
         agent_py = target_dir / "workshop" / stage / "agent.py"
@@ -320,16 +331,20 @@ def audit_model_and_sdk_currency(target_dir: Path):
         "gemini-1.5-flash": "gemini-4-hydrogen",
         "gemini-1.5-pro": "gemini-4-carbon",
         "gemini-2.0-flash": "gemini-4-hydrogen",
-        "gemini-2.0-flash-live": "gemini-3.8-live",
+        "gemini-2.0-flash-live": "gemini-4-live",
         "gemini-2.5-flash": "gemini-4-hydrogen",
         "gemini-2.5-pro": "gemini-4-carbon",
         "gemini-2.5-flash-lite": "gemini-3.5-flash-lite",
+        "gemini-2.5-flash-native-audio-preview-12-2025": "gemini-4-live",
         "gemini-3.1-flash": "gemini-4-hydrogen",
         "gemini-3.1-pro": "gemini-4-carbon",
         "gemini-3.7-flash": "gemini-4-hydrogen",
+        "gemini-3.8-live": "gemini-4-live",
+        "gemini-3.8-live-extended-thinking": "gemini-4-live",
+        "gemini-3.5-live-translate-preview": "gemini-4-live-translate",
         "gemini-omni-1.1-flash": "gemini-omni-1.2-flash",
         "gemini-embedding-2-preview": "gemini-embedding-2",
-        "gemini-3.1-flash-live-preview": "gemini-3.8-live",
+        "gemini-3.1-flash-live-preview": "gemini-4-live",
         "gemini-2.5-flash-preview-tts": "gemini-3.8-flash-tts",
         "gemini-3.1-flash-image-preview": "gemini-nano-banana-2.1",
         "gpt-4o-mini": "gpt-6-luna",

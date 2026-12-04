@@ -276,8 +276,11 @@ def parse_natural_prompt(prompt: str) -> dict:
                 detected_model = MODEL_REGISTRY["google-gemini"]["mid_tier_reasoning"]
             elif _has_ascii_kw("argon") or "아르곤" in lower:
                 detected_model = MODEL_REGISTRY["google-gemini"]["enterprise_reasoning"]
-            elif "live" in lower or "라이브" in lower or "음성" in lower:
-                detected_model = MODEL_REGISTRY["google-gemini"]["live_multimodal"]
+            elif "live" in lower or "라이브" in lower or "음성" in lower or "실시간 통역" in lower:
+                if any(k in lower for k in ["translate", "번역", "통역"]):
+                    detected_model = MODEL_REGISTRY["google-gemini"]["live_translate"]
+                else:
+                    detected_model = MODEL_REGISTRY["google-gemini"]["live_multimodal"]
             elif "nano banana" in lower or "나노 바나나" in lower:
                 detected_model = MODEL_REGISTRY["google-gemini"]["image_default"]
             elif "3.8" in lower:
@@ -345,7 +348,10 @@ def parse_natural_prompt(prompt: str) -> dict:
         stack_items.append("docker")
     if "mlx" in lower:
         stack_items.append("mlx")
-    if "live api" in lower or "라이브 api" in lower or "gemini-live" in lower or "실시간 음성" in lower:
+    if (
+        (detected_model or "") in {"gemini-4-live", "gemini-4-live-translate"}
+        or any(k in lower for k in ["live api", "라이브 api", "gemini-live", "gemini 4 live", "gemini-4-live", "실시간 음성", "실시간 통역"])
+    ):
         stack_items.append("gemini-live")
     has_mcp = (
         _has_ascii_kw("mcp|fastmcp|mcptoolset")
@@ -429,6 +435,8 @@ def parse_natural_prompt(prompt: str) -> dict:
         slug_parts.append("structured")
     if any(k in lower for k in ["mcp"]):
         slug_parts.append("mcp")
+    if "gemini-live" in seen_stack:
+        slug_parts.append("live")
 
     stop_words = {
         "create", "build", "generate", "make", "scaffold", "please", "complete", "full",
@@ -436,7 +444,7 @@ def parse_natural_prompt(prompt: str) -> dict:
         "the", "and", "or", "in", "to", "of", "a", "an", "hour", "hr", "min", "minute", "minutes",
         "latest", "new", "model", "models", "python", "claude", "anthropic", "openai", "gpt",
         "chatgpt", "gemini", "gemma", "gemma4", "embeddinggemma", "translategemma", "functiongemma",
-        "medgemma", "shieldgemma", "google", "adk", "mcp", "fastmcp", "flutter", "android", "genui", "a2ui",
+        "medgemma", "shieldgemma", "google", "adk", "mcp", "fastmcp", "live", "flutter", "android", "genui", "a2ui",
         "sonnet", "opus", "fable", "haiku", "sol", "astra", "terra", "luna", "carbon", "neon", "hydrogen", "argon",
     }
     ascii_tokens = re.findall(r"[a-zA-Z][a-zA-Z0-9]{2,}", lower)

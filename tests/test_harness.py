@@ -652,6 +652,67 @@ class TestWorkshopHarness(unittest.TestCase):
         self.assertIn("updated-org/ws-90", (proj_dir / "output" / "colab" / "workshop_starter.ipynb").read_text(encoding="utf-8"))
         self.assertTrue((proj_dir / "output" / "pdf" / f"{proj_dir.name}-facilitator-kit.pdf").exists())
 
+    def test_19_gemini_4_live_scaffolding_and_upgrades(self):
+        """Verify Gemini 4 Live (gemini-4-live / gemini-4-live-translate) registry, router, scaffolding, and audit upgrades."""
+        # 1. Registry & deprecation auto-upgrade
+        self.assertEqual(harness_cli.MODEL_REGISTRY["google-gemini"]["live_multimodal"], "gemini-4-live")
+        self.assertEqual(harness_cli.MODEL_REGISTRY["google-gemini"]["live_translate"], "gemini-4-live-translate")
+
+        legacy_live_dir = self.temp_dir / "legacy_live"
+        legacy_live_dir.mkdir(parents=True, exist_ok=True)
+        legacy_file = legacy_live_dir / "live_app.py"
+        legacy_file.write_text(
+            'm1 = "gemini-3.8-live"\n'
+            'm2 = "gemini-3.8-live-extended-thinking"\n'
+            'm3 = "gemini-3.5-live-translate-preview"\n',
+            encoding="utf-8",
+        )
+        self.assertTrue(harness_cli.audit_models(str(legacy_live_dir), fix=True))
+        upgraded = legacy_file.read_text(encoding="utf-8")
+        self.assertIn('"gemini-4-live"', upgraded)
+        self.assertIn('"gemini-4-live-translate"', upgraded)
+        self.assertNotIn("gemini-3.8-live", upgraded)
+
+        # 2. Natural language routing
+        p_live = harness_cli.parse_natural_prompt("Gemini 4 Live로 90분 실시간 음성 에이전트 워크숍 만들어줘")
+        self.assertEqual(p_live["model"], "gemini-4-live")
+        self.assertIn("gemini-live", p_live["stack"].split(","))
+        self.assertEqual(p_live["duration"], 90)
+
+        p_trans = harness_cli.parse_natural_prompt("Gemini 4 Live 실시간 통역 워크숍 만들어줘")
+        self.assertEqual(p_trans["model"], "gemini-4-live-translate")
+        self.assertIn("gemini-live", p_trans["stack"].split(","))
+
+        # 3. End-to-end scaffolding & verification gates
+        live_dir = harness_cli.generate_from_prompt(
+            "Gemini 4 Live로 90분 실시간 음성 에이전트 워크숍 만들어줘",
+            target_dir=str(self.temp_dir),
+            init_only=True,
+        )
+        pyproject_txt = (live_dir / "pyproject.toml").read_text(encoding="utf-8")
+        self.assertIn("google-genai>=3.2.0", pyproject_txt)
+
+        env_sample = (live_dir / ".env.sample").read_text(encoding="utf-8")
+        self.assertIn("GEMINI_LIVE_MODEL=gemini-4-live", env_sample)
+        self.assertIn("GEMINI_LIVE_THINKING_LEVEL=MINIMAL", env_sample)
+
+        starter_live = live_dir / "workshop" / "01_starter" / "live_session.py"
+        final_live = live_dir / "workshop" / "02_final" / "live_session.py"
+        self.assertTrue(starter_live.exists())
+        self.assertTrue(final_live.exists())
+        final_src = final_live.read_text(encoding="utf-8")
+        self.assertIn("thinking_level", final_src)
+        self.assertIn("send_context_update", final_src)
+        self.assertIn("NON_BLOCKING", final_src)
+
+        lab1_src = (live_dir / "workshop" / "03_labs" / "01_lab_environment_and_client.md").read_text(encoding="utf-8")
+        self.assertIn("gemini-4-live", lab1_src)
+
+        issues = harness_cli.audit_compatibility("python,gemini-live", str(live_dir))
+        self.assertTrue(any("Gemini 4 Live" in it["tool"] for it in issues))
+        self.assertTrue(harness_cli.doctor_workshop(str(live_dir)))
+        self.assertTrue(harness_cli.test_workshop(str(live_dir)))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -35,11 +35,11 @@ def init_workshop(
     final_lang = (lang or detect_prompt_language(topic or "")).lower()
     topic_str_escaped = (topic or "").replace("\\", "\\\\").replace('"', '\\"')
 
-    # Auto-infer Claude / OpenAI / EmbeddingGemma 2 / MCP / specific model from topic when caller left default stack and model_name unset
+    # Auto-infer Claude / OpenAI / EmbeddingGemma 2 / MCP / Gemini Live / specific model from topic when caller left default stack and model_name unset
     if model_name is None and not any(k in stack for k in ["claude", "anthropic", "openai", "gpt", "gemini"]):
         inferred = parse_natural_prompt(topic)
         inferred_stack = inferred["stack"].split(",")
-        for extra_cap in ["embeddinggemma", "mcp"]:
+        for extra_cap in ["embeddinggemma", "mcp", "gemini-live"]:
             if extra_cap in inferred_stack and extra_cap not in stack:
                 stack.append(extra_cap)
                 stack_str = ",".join(stack)
@@ -51,11 +51,12 @@ def init_workshop(
             model_name = inferred["model"]
         elif inferred["model"] != MODEL_REGISTRY["google-gemini"]["default_workhorse"]:
             model_name = inferred["model"]
-    elif not any(k in stack for k in ["mcp", "fastmcp"]):
-        inferred_mcp = parse_natural_prompt(topic)["stack"].split(",")
-        if "mcp" in inferred_mcp:
-            stack.append("mcp")
-            stack_str = ",".join(stack)
+    elif not any(k in stack for k in ["mcp", "fastmcp", "gemini-live"]):
+        inferred_extra = parse_natural_prompt(topic)["stack"].split(",")
+        for extra_cap in ["mcp", "gemini-live"]:
+            if extra_cap in inferred_extra and extra_cap not in stack:
+                stack.append(extra_cap)
+                stack_str = ",".join(stack)
 
     prov_cfg = _resolve_provider_config(stack, model_name)
     primary_provider = prov_cfg["primary_provider"]
@@ -136,10 +137,11 @@ def init_workshop(
     has_adk_stack = any(k in stack for k in ["adk", "agents-cli", "google-adk", "google-agents-cli"])
     has_agents_cli = any(k in stack for k in ["agents-cli", "google-agents-cli"])
     has_mcp_stack = any(k in stack for k in ["mcp", "fastmcp"])
+    has_live_stack = any(k in stack for k in ["gemini-live", "live"]) or default_cloud_model in {"gemini-4-live", "gemini-4-live-translate"}
     requires_python = ">=3.11" if has_agents_cli else ">=3.10"
     py_deps = []
     if wants_gemini:
-        py_deps.append('    "google-genai>=3.0.0",')
+        py_deps.append('    "google-genai>=3.2.0",')
     if wants_claude:
         py_deps.append('    "anthropic>=2.8.0",')
         if "claude-agent-sdk" in stack:
@@ -279,6 +281,9 @@ package = false
     if has_mcp_stack:
         env_lines.append("MCP_SERVER_URL=http://127.0.0.1:8001/mcp")
         env_lines.append("MCP_SERVER_PORT=8001")
+    if has_live_stack:
+        env_lines.append(f"GEMINI_LIVE_MODEL={default_cloud_model}")
+        env_lines.append("GEMINI_LIVE_THINKING_LEVEL=MINIMAL")
     with open(project_dir / ".env.sample", "w", encoding="utf-8") as f:
         f.write("\n".join(env_lines) + "\n")
 
@@ -2885,6 +2890,218 @@ if __name__ == "__main__":
                 with open(project_dir / "workshop" / "02_final" / "main.py", "w", encoding="utf-8") as f:
                     f.write(mcp_final_main)
 
+        if has_live_stack:
+            starter_live_py = f'''#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+Gemini 4 Live Starter Session (google-genai >= 3.2.0)
+Model: {default_cloud_model} (supports thinking_level: MINIMAL, LOW, MEDIUM, HIGH)
+Run offline smoke check:
+  python3 live_session.py --check
+"""
+
+import argparse
+import asyncio
+import os
+
+try:
+    from google import genai
+    from google.genai import types
+except ImportError:
+    genai = None
+
+    class _StubNamespace:
+        def __init__(self, **kwargs):
+            self.__dict__.update(kwargs)
+
+    class types:  # Offline fallback stub when google-genai >= 3.2.0 is not yet installed
+        ThinkingConfig = _StubNamespace
+        LiveConnectConfig = _StubNamespace
+        FunctionDeclaration = _StubNamespace
+        Tool = _StubNamespace
+
+
+LIVE_MODEL = os.getenv("GEMINI_LIVE_MODEL", "{default_cloud_model}")
+
+
+def build_live_config(thinking_level: str = "MINIMAL"):
+    """TODO [Lab 01]: Configure LiveConnectConfig with response_modalities=['AUDIO'] and ThinkingConfig."""
+    return types.LiveConnectConfig(
+        response_modalities=["AUDIO"],
+        thinking_config=types.ThinkingConfig(thinking_level=thinking_level),
+    )
+
+
+# TODO [Lab 02]: Add a NON_BLOCKING FunctionDeclaration (behavior="NON_BLOCKING") and run with thinking_level="LOW"
+# TODO [Lab 03]: Use `await session.send_context_update(system_instruction=...)` for mid-session instruction updates
+
+
+async def run_live_demo(prompt: str, thinking_level: str = "MINIMAL"):
+    api_key = os.environ.get("GEMINI_API_KEY", "").strip()
+    config = build_live_config(thinking_level=thinking_level)
+    if not genai or not api_key or api_key == "YOUR_GEMINI_API_KEY_HERE":
+        print(f"[Offline Live Starter] model={{LIVE_MODEL}} thinking_level={{thinking_level}} prompt={{prompt}}")
+        return
+
+    client = genai.Client(api_key=api_key, http_options={{"api_version": "v1beta"}})
+    async with client.aio.live.connect(model=LIVE_MODEL, config=config) as session:
+        await session.send_realtime_input(text=prompt)
+        async for response in session.receive():
+            if getattr(response, "server_content", None):
+                print("[Gemini 4 Live Chunk Received]")
+                break
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Gemini 4 Live Starter")
+    parser.add_argument("--prompt", default="Hello Gemini 4 Live, introduce our workshop.")
+    parser.add_argument("--thinking-level", default=os.getenv("GEMINI_LIVE_THINKING_LEVEL", "MINIMAL"))
+    parser.add_argument("--check", action="store_true", help="Run offline smoke check and exit")
+    args = parser.parse_args()
+
+    if args.check:
+        cfg = build_live_config(thinking_level=args.thinking_level)
+        print(f"[Gemini 4 Live Starter Check OK] model={{LIVE_MODEL}} thinking={{getattr(cfg, 'thinking_config', None)}}")
+        return
+
+    asyncio.run(run_live_demo(args.prompt, args.thinking_level))
+
+
+if __name__ == "__main__":
+    main()
+'''
+            final_live_py = f'''#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+Gemini 4 Live Reference Solution (google-genai >= 3.2.0)
+Model: {default_cloud_model}
+Features:
+  - Unified WebSocket endpoint (client.aio.live.connect)
+  - Configurable thinking_level ('MINIMAL' for ~0.39s TTFA, 'LOW'/'MEDIUM'/'HIGH' for background reasoning)
+  - Non-blocking tool declarations (behavior='NON_BLOCKING')
+  - Mid-session runtime updates via session.send_context_update(...)
+Run offline smoke check:
+  python3 live_session.py --check
+"""
+
+import argparse
+import asyncio
+import os
+
+try:
+    from google import genai
+    from google.genai import types
+except ImportError:
+    genai = None
+
+    class _StubNamespace:
+        def __init__(self, **kwargs):
+            self.__dict__.update(kwargs)
+
+    class types:  # Offline fallback stub when google-genai >= 3.2.0 is not yet installed
+        ThinkingConfig = _StubNamespace
+        LiveConnectConfig = _StubNamespace
+        FunctionDeclaration = _StubNamespace
+        Tool = _StubNamespace
+
+
+LIVE_MODEL = os.getenv("GEMINI_LIVE_MODEL", "{default_cloud_model}")
+
+
+def lookup_service_slo(service_name: str) -> dict:
+    """Returns target SLO latency and remaining error budget for a microservice."""
+    catalog = {{
+        "checkout-api": {{"target_p99_ms": 250, "error_budget_remaining_pct": 42.0, "tier": "critical"}},
+        "auth-service": {{"target_p99_ms": 120, "error_budget_remaining_pct": 88.5, "tier": "critical"}},
+    }}
+    return catalog.get(service_name, {{"target_p99_ms": 500, "error_budget_remaining_pct": 100.0, "tier": "standard"}})
+
+
+def build_live_config(thinking_level: str = "MINIMAL", enable_tools: bool = True):
+    """Build LiveConnectConfig for Gemini 4 Live with optional NON_BLOCKING tool declarations."""
+    tools = None
+    if enable_tools:
+        slo_decl = types.FunctionDeclaration(
+            name="lookup_service_slo",
+            description="Fetch target P99 SLO latency and remaining error budget for a microservice.",
+            behavior="NON_BLOCKING",
+        )
+        tools = [types.Tool(function_declarations=[slo_decl])]
+
+    return types.LiveConnectConfig(
+        response_modalities=["AUDIO"],
+        thinking_config=types.ThinkingConfig(thinking_level=thinking_level),
+        tools=tools,
+    )
+
+
+async def run_live_session(prompt: str, thinking_level: str = "MINIMAL", update_instruction: str = None):
+    """Open a Gemini 4 Live WebSocket session, send realtime input, and optionally update context mid-session."""
+    api_key = os.environ.get("GEMINI_API_KEY", "").strip()
+    config = build_live_config(thinking_level=thinking_level, enable_tools=True)
+
+    if not genai or not api_key or api_key == "YOUR_GEMINI_API_KEY_HERE":
+        print(
+            f"[Offline Live Reference] model={{LIVE_MODEL}} thinking_level={{thinking_level}} "
+            f"tools=NON_BLOCKING prompt={{prompt}}"
+        )
+        return
+
+    client = genai.Client(api_key=api_key, http_options={{"api_version": "v1beta"}})
+    async with client.aio.live.connect(model=LIVE_MODEL, config=config) as session:
+        if update_instruction and hasattr(session, "send_context_update"):
+            await session.send_context_update(system_instruction=update_instruction)
+        await session.send_realtime_input(text=prompt)
+        async for response in session.receive():
+            server_content = getattr(response, "server_content", None)
+            if server_content and getattr(server_content, "model_turn", None):
+                for part in server_content.model_turn.parts:
+                    if getattr(part, "text", None):
+                        print(part.text)
+                break
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Gemini 4 Live Reference Solution")
+    parser.add_argument("--prompt", default="Check checkout-api SLO status and summarize briefly.")
+    parser.add_argument("--thinking-level", default=os.getenv("GEMINI_LIVE_THINKING_LEVEL", "MINIMAL"))
+    parser.add_argument("--update-instruction", default=None)
+    parser.add_argument("--check", action="store_true", help="Run offline smoke check and exit")
+    args = parser.parse_args()
+
+    if args.check:
+        cfg_min = build_live_config(thinking_level="MINIMAL", enable_tools=True)
+        cfg_med = build_live_config(thinking_level="MEDIUM", enable_tools=True)
+        sample_slo = lookup_service_slo("checkout-api")
+        print(
+            f"[Gemini 4 Live Final Check OK] model={{LIVE_MODEL}} "
+            f"configs={{len([cfg_min, cfg_med])}} sample_p99={{sample_slo['target_p99_ms']}}ms"
+        )
+        return
+
+    asyncio.run(run_live_session(args.prompt, args.thinking_level, args.update_instruction))
+
+
+if __name__ == "__main__":
+    main()
+'''
+            with open(project_dir / "workshop" / "01_starter" / "live_session.py", "w", encoding="utf-8") as f:
+                f.write(starter_live_py)
+            with open(project_dir / "workshop" / "02_final" / "live_session.py", "w", encoding="utf-8") as f:
+                f.write(final_live_py)
+
+            if not is_adk and not has_mcp_stack:
+                live_final_main = final_main.replace(
+                    '    print("\\nAll Workshop Labs Completed Successfully!")',
+                    '    from live_session import LIVE_MODEL, build_live_config, lookup_service_slo\n'
+                    '    live_cfg = build_live_config(thinking_level="MINIMAL", enable_tools=True)\n'
+                    '    slo_sample = lookup_service_slo("checkout-api")\n'
+                    '    print(f"\\n[Gemini 4 Live Verified] model={LIVE_MODEL} | config={type(live_cfg).__name__} | sample_p99={slo_sample[\'target_p99_ms\']}ms")\n'
+                    '    print("\\nAll Workshop Labs Completed Successfully!")',
+                )
+                with open(project_dir / "workshop" / "02_final" / "main.py", "w", encoding="utf-8") as f:
+                    f.write(live_final_main)
+
         # Also create modular lab files in workshop/03_labs/
         labs_dir = project_dir / "workshop" / "03_labs"
         timeline_blocks = build_session_timeline(duration_val)
@@ -3738,6 +3955,181 @@ Execute the completed FastMCP server and reference pipeline (`workshop/02_final/
 
 ## Bonus Challenge (Fast Finishers)
 - Add a dynamic `@mcp.resource("slo://catalog/{service_name}")` template for single-service lookups.
+""")
+        elif has_live_stack:
+            if final_lang == "ko":
+                with open(labs_dir / "README.md", "w", encoding="utf-8") as f:
+                    f.write(f"""# {topic} - Gemini 4 Live 핸즈온 실습 가이드
+
+**{topic}** 세션의 단계별 실습 가이드입니다.
+실습 코드는 `workshop/01_starter/live_session.py` 및 `main.py`에서 작성하고, 막히는 부분이 있으면 `workshop/02_final/` 정답 코드를 참고하세요.
+
+---
+
+## 세션 진행 순서 (총 {duration_val}분)
+
+- **오프닝 ({t_range['opening']})**: Gemini 4 Live 아키텍처 소개, 이어폰·마이크 점검 및 환경 확인 (`./scripts/check_env.sh`)
+- **Lab 01 ({t_range['lab1']})**: `{default_cloud_model}` WebSocket 연결 및 `thinking_level="MINIMAL"` 초저지연 응답 (`01_lab_environment_and_client.md`)
+- **Lab 02 ({t_range['lab2']})**: `NON_BLOCKING` 툴 호출과 `thinking_level="LOW"|"MEDIUM"` 백그라운드 추론 (`02_lab_structured_outputs.md`)
+{break_line_ko}- **Lab 03 ({t_range['lab3']})**: `send_context_update()` 무중단 컨텍스트 전환 및 자동 검증 (`03_lab_end_to_end_pipeline.md`)
+- **마무리 ({t_range['qa']})**: Q&A 및 피드백 설문
+
+---
+
+## 단계별 실습 문서
+
+1. **[Lab 01: Gemini 4 Live WebSocket 연결 및 초저지연 설정](./01_lab_environment_and_client.md)**
+2. **[Lab 02: NON_BLOCKING Tool Calling 및 Thinking Level 제어](./02_lab_structured_outputs.md)**
+3. **[Lab 03: send_context_update() 실시간 전환 및 자동 검증](./03_lab_end_to_end_pipeline.md)**
+""")
+                with open(labs_dir / "01_lab_environment_and_client.md", "w", encoding="utf-8") as f:
+                    f.write(f"""# Lab 01: Gemini 4 Live WebSocket 연결 및 초저지연 설정
+
+## 실습 목표
+`./scripts/check_env.sh`로 개발 환경을 점검하고, `google-genai >= 3.2.0` 기반 `client.aio.live.connect(model="{default_cloud_model}")` 세션을 `thinking_level="MINIMAL"`(TTFA ~0.39s)로 구성합니다.
+
+## 실습 순서
+1. 하울링(VAD 자기 간섭)을 방지하기 위해 **유선 또는 블루투스 이어폰**을 착용합니다.
+2. `./scripts/check_env.sh` (Windows는 `.\\scripts\\check_env.ps1`)를 실행해 Python 및 `.env`의 `GEMINI_API_KEY`를 확인합니다.
+3. `workshop/01_starter/live_session.py`를 열고 `TODO [Lab 01]`의 `LiveConnectConfig` 설정을 확인합니다.
+4. 오프라인 스모크 테스트로 문법과 설정을 확인합니다:
+   ```bash
+   python3 workshop/01_starter/live_session.py --check
+   ```
+
+## 예상 출력 결과
+- `[Gemini 4 Live Starter Check OK]`와 설정된 모델(`{default_cloud_model}`)이 출력됩니다.
+
+## 막혔을 때 바로 합류하기 (Checkpoint)
+- 마이크 권한이 제한된 환경이라면 `--prompt` 텍스트 입력 모드로 WebSocket 세션을 테스트하거나 `workshop/02_final/live_session.py`로 바로 합류하세요.
+""")
+                with open(labs_dir / "02_lab_structured_outputs.md", "w", encoding="utf-8") as f:
+                    f.write(f"""# Lab 02: NON_BLOCKING Tool Calling 및 Thinking Level 제어
+
+## 실습 목표
+`thinking_level`을 `LOW` 또는 `MEDIUM`으로 조정하고 `behavior="NON_BLOCKING"` 함수 선언을 연결해 실시간 음성 응답 중 백그라운드 툴 실행을 처리합니다.
+
+## 실습 순서
+1. `workshop/01_starter/live_session.py`의 `TODO [Lab 02]` 위치에 `FunctionDeclaration(..., behavior="NON_BLOCKING")`를 추가합니다.
+2. `workshop/02_final/live_session.py`의 `build_live_config(thinking_level="MEDIUM", enable_tools=True)` 구현을 참고해 비교합니다.
+3. Pydantic `WorkshopTaskResult` 스키마와 연동해 구조화된 결과를 확인합니다.
+
+## 예상 출력 결과
+- `MINIMAL` 대비 `LOW`/`MEDIUM` 설정에서 `NON_BLOCKING` 툴 호출이 세션 끊김 없이 동작합니다.
+
+## 심화 과제 (빠르게 완료한 참가자용)
+- `thinking_level="HIGH"`와 `"MINIMAL"`의 첫 응답 지연 시간(TTFA) 차이를 비교해 보세요.
+""")
+                with open(labs_dir / "03_lab_end_to_end_pipeline.md", "w", encoding="utf-8") as f:
+                    f.write(f"""# Lab 03: send_context_update() 실시간 전환 및 자동 검증
+
+## 실습 목표
+세션을 끊지 않고 `await session.send_context_update(system_instruction=...)`로 시스템 지침을 전환하고, `verify_workshop.py`로 워크숍 전체 무결성을 검증합니다.
+
+## 실습 순서
+1. 정답 코드를 실행해 Gemini 4 Live 구성과 파이프라인을 확인합니다:
+   ```bash
+   python3 workshop/02_final/live_session.py --check
+   python3 workshop/02_final/main.py
+   ```
+2. `send_context_update()` 호출 시 다음 턴의 프롬프트 캐시가 무효화되는 특성을 이해하고 필요한 전환 지점에만 적용합니다.
+3. 워크숍 전체 검증 스크립트를 실행합니다:
+   ```bash
+   python3 scripts/verify_workshop.py .
+   ```
+
+## 예상 출력 결과
+- `[Gemini 4 Live Verified]` 및 `All Workshop Harness Integrity Tests PASSED!`가 출력됩니다.
+
+## 심화 과제 (빠르게 완료한 참가자용)
+- `GEMINI_LIVE_MODEL=gemini-4-live-translate`로 변경해 실시간 다국어 음성 통역 파이프라인을 테스트해 보세요.
+""")
+            else:
+                with open(labs_dir / "README.md", "w", encoding="utf-8") as f:
+                    f.write(f"""# {topic} - Gemini 4 Live Hands-on Lab Session Guide
+
+This guide outlines the session schedule and step-by-step objectives for the **{topic}** workshop.
+Write your code in `workshop/01_starter/live_session.py` and `main.py`, and refer to `workshop/02_final/` if you get stuck.
+
+---
+
+## Session Schedule ({duration_val} minutes total)
+
+- **Opening ({t_range['opening']})**: Gemini 4 Live overview, headset/mic check & environment verification (`./scripts/check_env.sh`)
+- **Lab 01 ({t_range['lab1']})**: `{default_cloud_model}` WebSocket connection & `thinking_level="MINIMAL"` low-latency setup (`01_lab_environment_and_client.md`)
+- **Lab 02 ({t_range['lab2']})**: `NON_BLOCKING` Tool Calling & `thinking_level="LOW"|"MEDIUM"` background reasoning (`02_lab_structured_outputs.md`)
+{break_line_en}- **Lab 03 ({t_range['lab3']})**: Mid-session `send_context_update()` & automated verification (`03_lab_end_to_end_pipeline.md`)
+- **Wrap-Up ({t_range['qa']})**: Q&A and feedback survey
+
+---
+
+## Step-by-Step Labs
+
+1. **[Lab 01: Gemini 4 Live WebSocket Connection & Low-Latency Setup](./01_lab_environment_and_client.md)**
+2. **[Lab 02: NON_BLOCKING Tool Calling & Thinking Level Control](./02_lab_structured_outputs.md)**
+3. **[Lab 03: Mid-Session Context Updates & Automated Verification](./03_lab_end_to_end_pipeline.md)**
+""")
+                with open(labs_dir / "01_lab_environment_and_client.md", "w", encoding="utf-8") as f:
+                    f.write(f"""# Lab 01: Gemini 4 Live WebSocket Connection & Low-Latency Setup
+
+## Objective
+Verify your environment with `./scripts/check_env.sh` and configure `client.aio.live.connect(model="{default_cloud_model}")` using `google-genai >= 3.2.0` with `thinking_level="MINIMAL"` (~0.39s TTFA).
+
+## Instructions
+1. Put on wired or Bluetooth earphones to prevent VAD acoustic echo loops.
+2. Run `./scripts/check_env.sh` (or `.\\scripts\\check_env.ps1` on Windows) to verify Python and `GEMINI_API_KEY`.
+3. Open `workshop/01_starter/live_session.py` and inspect `TODO [Lab 01]`.
+4. Run the offline smoke check:
+   ```bash
+   python3 workshop/01_starter/live_session.py --check
+   ```
+
+## Expected Output
+- `[Gemini 4 Live Starter Check OK]` with `model={default_cloud_model}`.
+
+## Checkpoint Catch-Up
+- If microphone access is restricted, use `--prompt` text input mode or jump to `workshop/02_final/live_session.py`.
+""")
+                with open(labs_dir / "02_lab_structured_outputs.md", "w", encoding="utf-8") as f:
+                    f.write("""# Lab 02: NON_BLOCKING Tool Calling & Thinking Level Control
+
+## Objective
+Tune `thinking_level` (`LOW` / `MEDIUM`) and bind `behavior="NON_BLOCKING"` tool declarations for background reasoning during live conversations.
+
+## Instructions
+1. Complete `TODO [Lab 02]` in `workshop/01_starter/live_session.py` by adding a `FunctionDeclaration(..., behavior="NON_BLOCKING")`.
+2. Compare your implementation with `build_live_config()` in `workshop/02_final/live_session.py`.
+3. Validate structured JSON responses against `WorkshopTaskResult`.
+
+## Expected Output
+- Non-blocking tool declarations execute cleanly without dropping the live audio stream.
+
+## Bonus Challenge (Fast Finishers)
+- Benchmark `thinking_level="HIGH"` vs `"MINIMAL"` latency on multi-step tool queries.
+""")
+                with open(labs_dir / "03_lab_end_to_end_pipeline.md", "w", encoding="utf-8") as f:
+                    f.write("""# Lab 03: Mid-Session Context Updates & Automated Verification
+
+## Objective
+Dynamically update system instructions mid-session via `await session.send_context_update(...)` and run `verify_workshop.py`.
+
+## Instructions
+1. Run the reference Live session check and main pipeline:
+   ```bash
+   python3 workshop/02_final/live_session.py --check
+   python3 workshop/02_final/main.py
+   ```
+2. Note that `send_context_update()` invalidates the prompt prefix cache for the immediate next turn, so apply it selectively on task transitions.
+3. Run the automated workshop integrity verifier:
+   ```bash
+   python3 scripts/verify_workshop.py .
+   ```
+
+## Expected Output
+- `[Gemini 4 Live Verified]` and `All Workshop Harness Integrity Tests PASSED!`.
+
+## Bonus Challenge (Fast Finishers)
+- Set `GEMINI_LIVE_MODEL=gemini-4-live-translate` to test real-time speech-to-speech translation across 70+ languages.
 """)
         else:
             if final_lang == "ko":

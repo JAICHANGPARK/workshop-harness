@@ -293,10 +293,10 @@ def audit_compatibility(stack_str: str, target_dir: str = None):
         })
     if any(k in stack for k in ["gemini-live", "live", "audio"]):
         issues.append({
-            "tool": "Gemini 3.8 Live Bidirectional Audio/Video API",
-            "target": "All Attendee Laptops (Speaker + Mic Acoustic Loop)",
-            "risk": "Open laptop speakers trigger Voice Activity Detection (VAD) self-interruption loops; OS microphone permissions may block browser/CLI access.",
-            "fallback": "Mandate wired/Bluetooth earphones in RUNBOOK.md and verify OS microphone permissions prior to Lab 01."
+            "tool": "Gemini 4 Live Bidirectional Audio/Video API (gemini-4-live / gemini-4-live-translate, google-genai >= 3.2.0)",
+            "target": "All Attendee Laptops (Acoustic Echo Loop, Thinking Cache Invalidation & Voice Support)",
+            "risk": "Open laptop speakers trigger Voice Activity Detection (VAD) self-interruption loops; OS microphone permissions may block browser/CLI access; calling send_context_update() mid-session invalidates prompt prefix cache on the next turn; designed voices are not supported on gemini-4-live.",
+            "fallback": "Mandate wired/Bluetooth earphones in RUNBOOK.md, default thinking_level='MINIMAL' for ~0.39s TTFA (use LOW/MEDIUM with behavior='NON_BLOCKING' for background tool calls), use preset voices or voice replication, and provide --check / text-input WebSocket mode for attendees without microphones."
         })
     if any(k in stack for k in ["adk", "google-adk"]):
         issues.append({
