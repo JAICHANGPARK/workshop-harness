@@ -142,6 +142,7 @@ def generate_all(
     event_name: str = None,
     repo: str = None,
     survey_url: str = None,
+    live_versions: bool = False,
 ):
     if not stack_str:
         inferred = parse_natural_prompt(topic or name or "")
@@ -174,6 +175,7 @@ def generate_all(
         event_name=event_name,
         repo=repo,
         survey_url=survey_url,
+        live_versions=live_versions,
     )
 
     # 2. Audit Cross-Architecture Compatibility
@@ -234,6 +236,7 @@ def generate_from_prompt(
     event_name: str = None,
     repo: str = None,
     survey_url: str = None,
+    live_versions: bool = False,
 ) -> Path:
     """Zero-config natural language prompt entrypoint: infers name, topic, stack, lang, duration, and 2026 model."""
     parsed = parse_natural_prompt(prompt)
@@ -268,6 +271,7 @@ def generate_from_prompt(
             event_name=event_name,
             repo=repo,
             survey_url=survey_url,
+            live_versions=live_versions,
         )
     return generate_all(
         final_name,
@@ -281,6 +285,7 @@ def generate_from_prompt(
         event_name=event_name,
         repo=repo,
         survey_url=survey_url,
+        live_versions=live_versions,
     )
 
 

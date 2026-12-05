@@ -13,6 +13,7 @@ from .auditors import audit_typography
 from .facilitator import build_session_timeline, generate_facilitator_kit, render_runbook
 from .registry import MODEL_REGISTRY, TEMPLATES_DIR
 from .router import _resolve_provider_config, detect_prompt_language, parse_natural_prompt
+from .versions import resolve_sdk_versions
 
 
 def init_workshop(
@@ -27,6 +28,7 @@ def init_workshop(
     event_name: str = None,
     repo: str = None,
     survey_url: str = None,
+    live_versions: bool = False,
 ):
     raw_path = Path(target_dir) / name if target_dir else Path(name)
     project_dir = raw_path if raw_path.is_absolute() else (Path.cwd() / raw_path)
@@ -134,6 +136,14 @@ def init_workshop(
     pdf_templates = TEMPLATES_DIR / "pdf-templates"
     shutil.copy(pdf_templates / "generate_prep_pdf.py", project_dir / "scripts" / "generate_prep_pdf.py")
 
+    sdk_res = resolve_sdk_versions(stack, live=live_versions)
+    sdk_versions = sdk_res["versions"]
+    py_v = sdk_versions["python"]
+    npm_v = sdk_versions["npm"]
+    pub_v = sdk_versions["pub"]
+    go_v = sdk_versions["go"]
+    mvn_v = sdk_versions["maven"]
+
     has_adk_stack = any(k in stack for k in ["adk", "agents-cli", "google-adk", "google-agents-cli"])
     has_agents_cli = any(k in stack for k in ["agents-cli", "google-agents-cli"])
     has_mcp_stack = any(k in stack for k in ["mcp", "fastmcp"])
@@ -141,26 +151,26 @@ def init_workshop(
     requires_python = ">=3.11" if has_agents_cli else ">=3.10"
     py_deps = []
     if wants_gemini:
-        py_deps.append('    "google-genai>=3.2.0",')
+        py_deps.append(f'    "google-genai>={py_v["google-genai"]}",')
     if wants_claude:
-        py_deps.append('    "anthropic>=2.8.0",')
+        py_deps.append(f'    "anthropic>={py_v["anthropic"]}",')
         if "claude-agent-sdk" in stack:
-            py_deps.append('    "claude-agent-sdk>=0.2.181",')
+            py_deps.append(f'    "claude-agent-sdk>={py_v["claude-agent-sdk"]}",')
     if wants_openai:
-        py_deps.append('    "openai>=3.50.0",')
+        py_deps.append(f'    "openai>={py_v["openai"]}",')
         if "openai-agents" in stack:
-            py_deps.append('    "openai-agents>=0.24.0",')
-    py_deps.append('    "pydantic>=2.0.0",')
-    py_deps.append('    "requests>=2.31.0",')
+            py_deps.append(f'    "openai-agents>={py_v["openai-agents"]}",')
+    py_deps.append(f'    "pydantic>={py_v["pydantic"]}",')
+    py_deps.append(f'    "requests>={py_v["requests"]}",')
     if has_adk_stack:
         if has_mcp_stack:
-            py_deps.append('    "google-adk[mcp]>=2.14.0",')
+            py_deps.append(f'    "google-adk[mcp]>={py_v["google-adk"]}",')
         else:
-            py_deps.append('    "google-adk>=2.14.0",')
+            py_deps.append(f'    "google-adk>={py_v["google-adk"]}",')
         if wants_claude or wants_openai:
-            py_deps.append('    "litellm>=1.84.0",')
+            py_deps.append(f'    "litellm>={py_v["litellm"]}",')
     if has_mcp_stack:
-        py_deps.append('    "mcp[cli]>=1.20.0",')
+        py_deps.append(f'    "mcp[cli]>={py_v["mcp"]}",')
     py_deps_block = "\n".join(py_deps) + "\n"
     workshop_pyproject = f"""[project]
 name = "{name}"
@@ -213,6 +223,14 @@ package = false
             "flagship": default_flagship_model,
             "local": default_local_model,
             "local_embedding": default_local_embedding_model,
+        },
+        "sdk_versions": {
+            "source": sdk_res["source"],
+            "python": py_v,
+            "npm": npm_v,
+            "pub": pub_v,
+            "go": go_v,
+            "maven": mvn_v,
         },
         "artifacts": {
             "setup_guide": "SETUP_GUIDE.md",
@@ -662,7 +680,7 @@ This cheat sheet translates core AI engineering concepts into intuitive everyday
 """
     agent_rules_footer = f"""
 4. **2026 Frontier Model & SDK Currency**:
-   - Use verified 2026 SDKs (`google-genai >= 3.0.0`, `anthropic >= 2.8.0`, `openai >= 3.50.0`, `google-adk >= 2.14.0`) and active model tags (`{default_cloud_model}`, `{default_flagship_model}`, `gemini-4-hydrogen`, `gemini-4-carbon`, `claude-fable-5-2`, `claude-opus-5-5`, `claude-sonnet-5-5`, `gpt-6-astra`, `gpt-6.1-sol`, `gpt-6.1-terra`, `{default_local_model}`).
+   - Use verified 2026 SDKs (`google-genai >= {py_v["google-genai"]}`, `anthropic >= {py_v["anthropic"]}`, `openai >= {py_v["openai"]}`, `google-adk >= {py_v["google-adk"]}`) and active model tags (`{default_cloud_model}`, `{default_flagship_model}`, `gemini-4-neon`, `gemini-4-hydrogen`, `gemini-4-carbon`, `gemini-4-live`, `gemini-4-live-translate`, `claude-fable-5-2`, `claude-opus-5-5`, `claude-sonnet-5-5`, `gpt-6-astra`, `gpt-6.1-sol`, `gpt-6.1-terra`, `{default_local_model}`).
    - Never use deprecated `google-generativeai` or retired legacy model tags.
 
 ## References
@@ -805,20 +823,21 @@ publish_to: 'none'
 version: 1.0.0+1
 
 environment:
-  sdk: '>=3.5.0 <4.0.0'
-  flutter: '>=3.24.0'
+  sdk: '>=3.8.0 <4.0.0'
+  flutter: '>=3.32.0'
 
 dependencies:
   flutter:
     sdk: flutter
-  google_generative_ai: ^0.4.6
-  genui: ^0.1.0
-  cupertino_icons: ^1.0.8
+  firebase_ai: ^{pub_v["firebase_ai"]}
+  google_generative_ai: ^{pub_v["google_generative_ai"]}
+  genui: ^{pub_v["genui"]}
+  cupertino_icons: ^{pub_v["cupertino_icons"]}
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
-  flutter_lints: ^4.0.0
+  flutter_lints: ^{pub_v["flutter_lints"]}
 
 flutter:
   uses-material-design: true
@@ -1449,63 +1468,64 @@ plugins {
             with open(project_dir / "workshop" / stage / "build.gradle.kts", "w", encoding="utf-8") as f:
                 f.write(root_build_gradle)
 
-            app_build_gradle = """import java.util.Properties
+            app_build_gradle = f"""import java.util.Properties
 
-plugins {
+plugins {{
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
-}
+}}
 
-val localProperties = Properties().apply {
+val localProperties = Properties().apply {{
     val localPropsFile = rootProject.file("local.properties")
-    if (localPropsFile.exists()) {
+    if (localPropsFile.exists()) {{
         load(localPropsFile.inputStream())
-    }
-}
+    }}
+}}
 val geminiApiKey: String = localProperties.getProperty("GEMINI_API_KEY") ?: ""
 
-android {
+android {{
     namespace = "com.example.workshop"
-    compileSdk = 35
+    compileSdk = 37
 
-    defaultConfig {
+    defaultConfig {{
         applicationId = "com.example.workshop"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 37
         versionCode = 1
         versionName = "1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "GEMINI_API_KEY", "\\\"$geminiApiKey\\\"")
-    }
+    }}
 
-    buildFeatures {
+    buildFeatures {{
         compose = true
         buildConfig = true
-    }
-    composeOptions {
+    }}
+    composeOptions {{
         kotlinCompilerExtensionVersion = "1.5.14"
-    }
-    compileOptions {
+    }}
+    compileOptions {{
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
-    }
-    kotlinOptions {
+    }}
+    kotlinOptions {{
         jvmTarget = "17"
-    }
-}
+    }}
+}}
 
-dependencies {
-    implementation("androidx.core:core-ktx:1.13.1")
-    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.4")
-    implementation("androidx.activity:activity-compose:1.9.1")
-    implementation(platform("androidx.compose:compose-bom:2024.09.00"))
+dependencies {{
+    implementation("androidx.core:core-ktx:{mvn_v["androidx.core:core-ktx"]}")
+    implementation("androidx.lifecycle:lifecycle-runtime-ktx:{mvn_v["androidx.lifecycle:lifecycle-runtime-ktx"]}")
+    implementation("androidx.activity:activity-compose:{mvn_v["androidx.activity:activity-compose"]}")
+    implementation(platform("androidx.compose:compose-bom:{mvn_v["androidx.compose:compose-bom"]}"))
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-graphics")
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.compose.material3:material3")
-    implementation("com.google.genai:google-genai-kotlin-android:1.8.0")
-    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.4")
-}
+    // Production Android apps should prefer Firebase AI Logic + App Check over raw client API keys
+    implementation("com.google.genai:google-genai-kotlin:{mvn_v["com.google.genai:google-genai-kotlin"]}")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:{mvn_v["androidx.lifecycle:lifecycle-runtime-ktx"]}")
+}}
 """
             with open(app_dir / "build.gradle.kts", "w", encoding="utf-8") as f:
                 f.write(app_build_gradle)
@@ -1666,22 +1686,22 @@ Capture image frames using CameraX and feed them to Gemini multimodal API, expos
 
     elif is_ts and not is_polyglot_adk:
         ts_deps = {
-            "@google/adk": "^0.5.0",
-            "@google/genai": "^3.0.0",
-            "dotenv": "^16.4.5",
-            "zod": "^3.23.8",
+            "@google/adk": f'^{npm_v["@google/adk"]}',
+            "@google/genai": f'^{npm_v["@google/genai"]}',
+            "dotenv": f'^{npm_v["dotenv"]}',
+            "zod": f'^{npm_v["zod"]}',
         }
         if wants_claude:
-            ts_deps["@anthropic-ai/sdk"] = "^1.7.0"
+            ts_deps["@anthropic-ai/sdk"] = f'^{npm_v["@anthropic-ai/sdk"]}'
         if wants_openai:
-            ts_deps["openai"] = "^7.55.0"
+            ts_deps["openai"] = f'^{npm_v["openai"]}'
         pkg_obj = {
             "name": name,
             "version": "1.0.0",
             "type": "module",
             "scripts": {"start": "tsx src/index.ts"},
             "dependencies": ts_deps,
-            "devDependencies": {"tsx": "^4.19.0", "typescript": "^5.5.4"},
+            "devDependencies": {"tsx": f'^{npm_v["tsx"]}', "typescript": f'^{npm_v["typescript"]}'},
         }
         pkg_json = json.dumps(pkg_obj, indent=2) + "\n"
         with open(project_dir / "workshop" / "01_starter" / "package.json", "w", encoding="utf-8") as f:
@@ -1903,11 +1923,11 @@ Test your TypeScript ADK hierarchy interactively and verify end-to-end execution
     elif is_go and not is_polyglot_adk:
         go_mod = f"""module {name.replace('-', '_')}
 
-go 1.23
+go {go_v["go_toolchain"]}
 
 require (
-\tgoogle.golang.org/adk/v2 v2.0.0
-\tgoogle.golang.org/genai v1.10.0
+\tgoogle.golang.org/adk/v2 {go_v["google.golang.org/adk/v2"]}
+\tgoogle.golang.org/genai {go_v["google.golang.org/genai"]}
 )
 """
         with open(project_dir / "workshop" / "01_starter" / "go.mod", "w", encoding="utf-8") as f:
@@ -2111,39 +2131,39 @@ Execute the multi-agent hierarchy using `runner.New`, `session.InMemoryService()
         <dependency>
             <groupId>com.google.adk</groupId>
             <artifactId>google-adk</artifactId>
-            <version>0.5.0</version>
+            <version>{mvn_v["com.google.adk:google-adk"]}</version>
         </dependency>
         <dependency>
             <groupId>com.google.genai</groupId>
             <artifactId>google-genai</artifactId>
-            <version>2.1.0</version>
+            <version>{mvn_v["com.google.genai:google-genai"]}</version>
         </dependency>
     </dependencies>
 </project>
 """
-        build_gradle = """plugins {
+        build_gradle = f"""plugins {{
     id 'java'
     id 'application'
-}
+}}
 
-repositories {
+repositories {{
     mavenCentral()
-}
+}}
 
-java {
-    toolchain {
+java {{
+    toolchain {{
         languageVersion = JavaLanguageVersion.of(21)
-    }
-}
+    }}
+}}
 
-dependencies {
-    implementation 'com.google.adk:google-adk:0.5.0'
-    implementation 'com.google.genai:google-genai:2.1.0'
-}
+dependencies {{
+    implementation 'com.google.adk:google-adk:{mvn_v["com.google.adk:google-adk"]}'
+    implementation 'com.google.genai:google-genai:{mvn_v["com.google.genai:google-genai"]}'
+}}
 
-application {
+application {{
     mainClass = 'com.example.adk.AdkWorkshopApp'
-}
+}}
 """
         for stage in ["01_starter", "02_final"]:
             with open(project_dir / "workshop" / stage / "pom.xml", "w", encoding="utf-8") as f:
@@ -2294,26 +2314,26 @@ Execute the Java ADK agent pipeline locally using `InMemoryRunner` and inspect s
         (project_dir / "workshop" / "01_starter" / "src" / "main" / "kotlin" / "com" / "example" / "adk").mkdir(parents=True, exist_ok=True)
         (project_dir / "workshop" / "02_final" / "src" / "main" / "kotlin" / "com" / "example" / "adk").mkdir(parents=True, exist_ok=True)
 
-        gradle_kts = """plugins {
+        gradle_kts = f"""plugins {{
     kotlin("jvm") version "2.1.0"
     application
-}
+}}
 
-repositories {
+repositories {{
     mavenCentral()
     google()
-}
+}}
 
-dependencies {
+dependencies {{
     implementation("org.jetbrains.kotlin:kotlin-stdlib")
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.9.0")
-    implementation("com.google.adk:google-adk:0.5.0")
-    implementation("com.google.adk:google-adk-kotlin-core:0.5.0")
-}
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:{mvn_v["org.jetbrains.kotlinx:kotlinx-coroutines-core"]}")
+    implementation("com.google.adk:google-adk:{mvn_v["com.google.adk:google-adk"]}")
+    implementation("com.google.adk:google-adk-kotlin-core:{mvn_v["com.google.adk:google-adk-kotlin-core"]}")
+}}
 
-application {
+application {{
     mainClass.set("com.example.adk.AdkWorkshopAppKt")
-}
+}}
 """
         with open(project_dir / "workshop" / "01_starter" / "build.gradle.kts", "w", encoding="utf-8") as f:
             f.write(gradle_kts)
@@ -3375,7 +3395,7 @@ root_agent = LlmAgent(
                     (poly_root / "typescript" / "src").mkdir(parents=True, exist_ok=True)
 
                     with open(poly_root / "go" / "go.mod", "w", encoding="utf-8") as f:
-                        f.write(f"module {name.replace('-', '_')}_go\n\ngo 1.23\n\nrequire (\n\tgoogle.golang.org/adk/v2 v2.0.0\n\tgoogle.golang.org/genai v1.10.0\n)\n")
+                        f.write(f"module {name.replace('-', '_')}_go\n\ngo {go_v['go_toolchain']}\n\nrequire (\n\tgoogle.golang.org/adk/v2 {go_v['google.golang.org/adk/v2']}\n\tgoogle.golang.org/genai {go_v['google.golang.org/genai']}\n)\n")
                     with open(poly_root / "go" / "main.go", "w", encoding="utf-8") as f:
                         f.write( f'''package main
 

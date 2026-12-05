@@ -197,7 +197,7 @@ class TestWorkshopHarness(unittest.TestCase):
         claude_pyproject = (claude_dir / "pyproject.toml").read_text(encoding="utf-8")
         claude_env = (claude_dir / ".env.sample").read_text(encoding="utf-8")
         claude_final = (claude_dir / "workshop" / "02_final" / "main.py").read_text(encoding="utf-8")
-        self.assertIn("anthropic>=2.8.0", claude_pyproject)
+        self.assertIn(f"anthropic>={harness_cli.DEFAULT_SDK_VERSIONS['python']['anthropic']}", claude_pyproject)
         self.assertIn("ANTHROPIC_API_KEY", claude_env)
         self.assertIn("claude-sonnet-5-5", claude_final)
         self.assertTrue(harness_cli.export_colab(str(claude_dir)))
@@ -212,7 +212,7 @@ class TestWorkshopHarness(unittest.TestCase):
         openai_pyproject = (openai_dir / "pyproject.toml").read_text(encoding="utf-8")
         openai_env = (openai_dir / ".env.sample").read_text(encoding="utf-8")
         openai_final = (openai_dir / "workshop" / "02_final" / "main.py").read_text(encoding="utf-8")
-        self.assertIn("openai>=3.50.0", openai_pyproject)
+        self.assertIn(f"openai>={harness_cli.DEFAULT_SDK_VERSIONS['python']['openai']}", openai_pyproject)
         self.assertIn("OPENAI_API_KEY", openai_env)
         self.assertIn("gpt-6.1-sol", openai_final)
         self.assertTrue(harness_cli.export_colab(str(openai_dir)))
@@ -294,7 +294,7 @@ class TestWorkshopHarness(unittest.TestCase):
         self.assertTrue(built_dir.exists())
         self.assertTrue((built_dir / "SETUP_GUIDE.md").exists())
         self.assertFalse((built_dir / "gemma4-local-setup-guide.md").exists())
-        self.assertIn("anthropic>=2.8.0", (built_dir / "pyproject.toml").read_text(encoding="utf-8"))
+        self.assertIn(f"anthropic>={harness_cli.DEFAULT_SDK_VERSIONS['python']['anthropic']}", (built_dir / "pyproject.toml").read_text(encoding="utf-8"))
         readme_ko = (built_dir / "README.md").read_text(encoding="utf-8")
         runbook_ko = (built_dir / "RUNBOOK.md").read_text(encoding="utf-8")
         setup_ko = (built_dir / "SETUP_GUIDE.md").read_text(encoding="utf-8")
@@ -690,7 +690,7 @@ class TestWorkshopHarness(unittest.TestCase):
             init_only=True,
         )
         pyproject_txt = (live_dir / "pyproject.toml").read_text(encoding="utf-8")
-        self.assertIn("google-genai>=3.2.0", pyproject_txt)
+        self.assertIn(f"google-genai>={harness_cli.DEFAULT_SDK_VERSIONS['python']['google-genai']}", pyproject_txt)
 
         env_sample = (live_dir / ".env.sample").read_text(encoding="utf-8")
         self.assertIn("GEMINI_LIVE_MODEL=gemini-4-live", env_sample)
@@ -712,6 +712,72 @@ class TestWorkshopHarness(unittest.TestCase):
         self.assertTrue(any("Gemini 4 Live" in it["tool"] for it in issues))
         self.assertTrue(harness_cli.doctor_workshop(str(live_dir)))
         self.assertTrue(harness_cli.test_workshop(str(live_dir)))
+
+    def test_20_sdk_versions_snapshot_and_live_resolver(self):
+        """Verify Dec 2026 SDK snapshot across all 5 ecosystems and mocked live registry resolution."""
+        from unittest.mock import patch
+        from harness import versions as vmod
+
+        # 1. Verify December 2026 baseline snapshot
+        snap = harness_cli.resolve_sdk_versions(["python", "adk"], live=False)
+        self.assertEqual(snap["source"], "snapshot")
+        self.assertEqual(snap["versions"]["python"]["google-genai"], "3.6.1")
+        self.assertEqual(snap["versions"]["python"]["anthropic"], "2.17.0")
+        self.assertEqual(snap["versions"]["python"]["openai"], "3.63.0")
+        self.assertEqual(snap["versions"]["npm"]["@google/genai"], "3.6.1")
+        self.assertEqual(snap["versions"]["npm"]["@google/adk"], "2.5.0")
+        self.assertEqual(snap["versions"]["pub"]["genui"], "0.10.0")
+        self.assertEqual(snap["versions"]["maven"]["androidx.compose:compose-bom"], "2026.11.01")
+        self.assertEqual(snap["versions"]["maven"]["com.google.genai:google-genai-kotlin"], "2.3.0")
+        self.assertEqual(snap["versions"]["go"]["google.golang.org/adk/v2"], "v2.1.0")
+
+        # 2. Verify live resolver upgrades newer stable versions, rejects prereleases/downgrades, and handles errors
+        vmod._LIVE_VERSION_CACHE.clear()
+
+        def fake_pypi(pkg, timeout=2.5):
+            return {
+                "google-genai": "3.9.0",       # newer stable -> adopt
+                "anthropic": "3.0.0a1",        # prerelease -> reject
+                "openai": "2.0.0",             # older than floor -> reject
+            }.get(pkg)  # others return None (simulated network error)
+
+        with patch.object(vmod, "_fetch_pypi", side_effect=fake_pypi), patch.dict(
+            vmod._FETCHERS, {"python": fake_pypi}
+        ):
+            live_res = vmod.resolve_sdk_versions(["python", "gemini", "claude", "openai"], live=True)
+            self.assertEqual(live_res["source"], "live")
+            self.assertEqual(live_res["versions"]["python"]["google-genai"], "3.9.0")
+            self.assertEqual(live_res["versions"]["python"]["anthropic"], "2.17.0")
+            self.assertEqual(live_res["versions"]["python"]["openai"], "3.63.0")
+        vmod._LIVE_VERSION_CACHE.clear()
+
+        # 3. Verify updated multi-ecosystem scaffolding (Android, Flutter, TypeScript, Go, Java, Kotlin)
+        and_dir = harness_cli.init_workshop("and-latest", "Android Compose Lab", str(self.temp_dir), "android")
+        and_gradle = (and_dir / "workshop" / "02_final" / "app" / "build.gradle.kts").read_text(encoding="utf-8")
+        self.assertIn("compose-bom:2026.11.01", and_gradle)
+        self.assertIn("google-genai-kotlin:2.3.0", and_gradle)
+
+        fl_dir = harness_cli.init_workshop("fl-latest", "Flutter GenUI Lab", str(self.temp_dir), "flutter,genui")
+        fl_pub = (fl_dir / "workshop" / "02_final" / "pubspec.yaml").read_text(encoding="utf-8")
+        self.assertIn("genui: ^0.10.0", fl_pub)
+        self.assertIn("firebase_ai: ^2.0.0", fl_pub)
+
+        ts_dir = harness_cli.init_workshop("ts-latest", "TypeScript ADK Lab", str(self.temp_dir), "typescript,adk")
+        ts_pkg = (ts_dir / "workshop" / "02_final" / "package.json").read_text(encoding="utf-8")
+        self.assertIn('"@google/genai": "^3.6.1"', ts_pkg)
+        self.assertIn('"@google/adk": "^2.5.0"', ts_pkg)
+
+        go_dir = harness_cli.init_workshop("go-latest", "Go ADK Lab", str(self.temp_dir), "go,adk")
+        go_mod = (go_dir / "workshop" / "02_final" / "go.mod").read_text(encoding="utf-8")
+        self.assertIn("google.golang.org/adk/v2 v2.1.0", go_mod)
+        self.assertIn("google.golang.org/genai v1.78.0", go_mod)
+
+        java_dir = harness_cli.init_workshop("java-latest", "Java ADK Lab", str(self.temp_dir), "java,adk")
+        java_pom = (java_dir / "workshop" / "02_final" / "pom.xml").read_text(encoding="utf-8")
+        self.assertIn("<version>1.15.0</version>", java_pom)
+        manifest = json.loads((java_dir / "workshop.json").read_text(encoding="utf-8"))
+        self.assertIn("sdk_versions", manifest)
+        self.assertEqual(manifest["sdk_versions"]["source"], "snapshot")
 
 
 if __name__ == "__main__":

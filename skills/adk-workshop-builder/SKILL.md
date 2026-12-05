@@ -21,9 +21,9 @@ Automates the end-to-end creation of technical hands-on workshops focused on **G
 | **Python** | `google/adk-python` (`google-adk`) | `uv add "google-adk[mcp]>=2.14.0" google-genai pydantic` | `agent.py` exposing `root_agent` | `python3 harness_cli.py init --name "..." --stack "python,adk,mcp"` |
 | **Python + Claude / OpenAI (`LiteLlm`)** | `google-adk` + `litellm>=1.84.0` | `uv add google-adk litellm anthropic openai` | `agent.py` using `LiteLlm(model="...")` | `python3 harness_cli.py init --name "..." --stack "python,adk,claude"` |
 | **Go (Golang)** | `google/adk-go` (`google.golang.org/adk/v2`) | `go get google.golang.org/adk/v2@latest` | `main.go` | `python3 harness_cli.py init --name "..." --stack "go,adk"` |
-| **Java 21+** | `google/adk-java` (`com.google.adk:google-adk`) | `implementation 'com.google.adk:google-adk:0.5.0'` | `src/main/java/com/example/adk/AdkWorkshopApp.java` | `python3 harness_cli.py init --name "..." --stack "java,adk"` |
-| **Kotlin** | `google/adk-java` (`com.google.adk:google-adk-kotlin-core`) | `implementation("com.google.adk:google-adk-kotlin-core:0.5.0")` | `src/main/kotlin/com/example/adk/AdkWorkshopApp.kt` | `python3 harness_cli.py init --name "..." --stack "kotlin,adk"` |
-| **TypeScript / Node.js** | `google/adk-js` (`@google/adk`) | `npm install @google/adk @google/genai zod` | `src/agent.ts` exposing `rootAgent` | `python3 harness_cli.py init --name "..." --stack "typescript,adk"` |
+| **Java 21+** | `google/adk-java` (`com.google.adk:google-adk`) | `implementation 'com.google.adk:google-adk:1.15.0'` | `src/main/java/com/example/adk/AdkWorkshopApp.java` | `python3 harness_cli.py init --name "..." --stack "java,adk"` |
+| **Kotlin** | `google/adk-java` (`com.google.adk:google-adk-kotlin-core`) | `implementation("com.google.adk:google-adk-kotlin-core:1.15.0")` | `src/main/kotlin/com/example/adk/AdkWorkshopApp.kt` | `python3 harness_cli.py init --name "..." --stack "kotlin,adk"` |
+| **TypeScript / Node.js** | `google/adk-js` (`@google/adk` `^2.5.0`) | `npm install @google/adk @google/genai zod` | `src/agent.ts` exposing `rootAgent` | `python3 harness_cli.py init --name "..." --stack "typescript,adk"` |
 | **Polyglot (All 5 Tracks)** | All Official ADK SDKs | Multi-language workspace (`polyglot/`) | `agent.py` + `polyglot/{go,java,kotlin,typescript}` | `python3 harness_cli.py init --name "..." --stack "adk,polyglot"` |
 
 ---

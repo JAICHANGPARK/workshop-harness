@@ -11,6 +11,7 @@ import sys
 
 from harness import (
     AWKWARD_LITERAL_TRANSLATION_REPLACEMENTS,
+    DEFAULT_SDK_VERSIONS,
     DEPRECATED_MODEL_REPLACEMENTS,
     HARNESS_ROOT,
     MODEL_REGISTRY,
@@ -33,7 +34,9 @@ from harness import (
     init_workshop,
     list_models,
     parse_natural_prompt,
+    print_sdk_versions,
     rebuild_workshop,
+    resolve_sdk_versions,
     sanitize_no_em_dash,
     test_colab,
     test_workshop,
@@ -42,14 +45,14 @@ from harness import (
 
 def main():
     known_commands = {
-        "prompt", "from-prompt", "init", "generate-all", "rebuild", "sync", "list-models", "doctor",
+        "prompt", "from-prompt", "init", "generate-all", "rebuild", "sync", "list-models", "check-versions", "doctor",
         "audit-models", "audit-typography", "audit-compat", "audit-loop",
         "test", "build-pdf", "export-codelab", "export-colab", "test-colab", "build-slides",
     }
     # Allow direct bare natural language invocation: `python3 harness_cli.py "Claude 최신 모델로 워크숍 만들어줘"`
     if len(sys.argv) > 1 and sys.argv[1] not in known_commands and not sys.argv[1].startswith("-"):
         raw_prompt = " ".join(sys.argv[1:]).strip()
-        generate_from_prompt(raw_prompt)
+        generate_from_prompt(raw_prompt, live_versions=True)
         return
 
     parser = argparse.ArgumentParser(description=f"Workshop Harness CLI v{__version__} (uv Powered)")
@@ -72,6 +75,7 @@ def main():
     prompt_parser.add_argument("--event", dest="event_name", default=None, help="Event name (e.g. 'Build with AI Seoul 2026')")
     prompt_parser.add_argument("--repo", default=None, help="GitHub repository slug (e.g. 'ORG/workshop-repo')")
     prompt_parser.add_argument("--survey-url", dest="survey_url", default=None, help="Post-session feedback survey URL")
+    prompt_parser.add_argument("--offline", "--no-live-versions", dest="offline", action="store_true", help="Skip live PyPI/npm/pub/Go/Maven registry lookups and use built-in snapshot")
     prompt_parser.add_argument("--init-only", action="store_true", help="Only scaffold repository without PDF/Colab/Slides build")
 
     # init command
@@ -87,6 +91,7 @@ def main():
     init_parser.add_argument("--event", dest="event_name", default=None, help="Event name (e.g. 'Build with AI Seoul 2026')")
     init_parser.add_argument("--repo", default=None, help="GitHub repository slug (e.g. 'ORG/workshop-repo')")
     init_parser.add_argument("--survey-url", dest="survey_url", default=None, help="Post-session feedback survey URL")
+    init_parser.add_argument("--offline", "--no-live-versions", dest="offline", action="store_true", help="Skip live registry lookups and use built-in snapshot")
     init_parser.add_argument("--dir", "--target", dest="dir", default=None, help="Target parent directory")
 
     # generate-all (One-Click Full Orchestration)
@@ -102,11 +107,17 @@ def main():
     gen_all_parser.add_argument("--event", dest="event_name", default=None, help="Event name (e.g. 'Build with AI Seoul 2026')")
     gen_all_parser.add_argument("--repo", default=None, help="GitHub repository slug (e.g. 'ORG/workshop-repo')")
     gen_all_parser.add_argument("--survey-url", dest="survey_url", default=None, help="Post-session feedback survey URL")
+    gen_all_parser.add_argument("--offline", "--no-live-versions", dest="offline", action="store_true", help="Skip live registry lookups and use built-in snapshot")
     gen_all_parser.add_argument("--dir", "--target", dest="dir", default=None, help="Target parent directory")
 
     # list-models command
     models_parser = subparsers.add_parser("list-models", help="Display verified 2026 Frontier & Open-Weight Model Catalog")
     models_parser.add_argument("--provider", default=None, help="Filter by provider (e.g. gemini, gemma, claude, openai, ollama)")
+
+    # check-versions command
+    versions_parser = subparsers.add_parser("check-versions", help="Check latest SDK versions across PyPI, npm, pub.dev, Go proxy, and Maven Central")
+    versions_parser.add_argument("--stack", default=None, help="Optional comma-separated stack filter (e.g. python,adk,typescript,flutter)")
+    versions_parser.add_argument("--offline", action="store_true", help="Print built-in December 2026 snapshot without live network requests")
 
     # doctor command (Harness Self-Check & Facilitator Stage-Readiness Go/No-Go Check)
     doctor_parser = subparsers.add_parser(
@@ -196,6 +207,7 @@ def main():
             event_name=args.event_name,
             repo=args.repo,
             survey_url=args.survey_url,
+            live_versions=not args.offline,
         )
     elif args.command == "init":
         if args.prompt:
@@ -212,6 +224,7 @@ def main():
                 event_name=args.event_name,
                 repo=args.repo,
                 survey_url=args.survey_url,
+                live_versions=not args.offline,
             )
         else:
             if not args.name and args.topic:
@@ -235,6 +248,7 @@ def main():
                 event_name=args.event_name,
                 repo=args.repo,
                 survey_url=args.survey_url,
+                live_versions=not args.offline,
             )
     elif args.command == "generate-all":
         if args.prompt:
@@ -251,6 +265,7 @@ def main():
                 event_name=args.event_name,
                 repo=args.repo,
                 survey_url=args.survey_url,
+                live_versions=not args.offline,
             )
         else:
             if not args.name and args.topic:
@@ -274,9 +289,12 @@ def main():
                 event_name=args.event_name,
                 repo=args.repo,
                 survey_url=args.survey_url,
+                live_versions=not args.offline,
             )
     elif args.command == "list-models":
         list_models(args.provider)
+    elif args.command == "check-versions":
+        print_sdk_versions(args.stack, live=not args.offline)
     elif args.command == "doctor":
         if not doctor_workshop(args.target):
             sys.exit(1)

@@ -36,6 +36,7 @@ from .registry import (
 from .facilitator import build_session_timeline, generate_facilitator_kit, render_runbook
 from .router import _resolve_provider_config, detect_prompt_language, parse_duration_minutes, parse_natural_prompt
 from .scaffolder import init_workshop
+from .versions import DEFAULT_SDK_VERSIONS, print_sdk_versions, resolve_sdk_versions
 
 __all__ = [
     "__version__",
@@ -69,4 +70,7 @@ __all__ = [
     "generate_all",
     "generate_from_prompt",
     "rebuild_workshop",
+    "DEFAULT_SDK_VERSIONS",
+    "resolve_sdk_versions",
+    "print_sdk_versions",
 ]
