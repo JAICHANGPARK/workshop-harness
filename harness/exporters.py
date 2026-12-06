@@ -57,7 +57,15 @@ def build_pdf(target_dir: str) -> bool:
     return _run_python_script([str(script), str(docs_dir), str(output_pdf), str(preview_dir)]) == 0
 
 
-def export_codelab(target_dir: str, output_dir: str = None, push: bool = False) -> bool:
+def export_codelab(
+    target_dir: str,
+    output_dir: str = None,
+    push: bool = False,
+    codelab_id: str = None,
+    profile: str = None,
+    base_url: str = None,
+    session_file: str = None,
+) -> bool:
     target = Path(target_dir).resolve()
     if not target.exists():
         print(f"❌ Error: Target directory '{target}' does not exist.")
@@ -72,6 +80,14 @@ def export_codelab(target_dir: str, output_dir: str = None, push: bool = False) 
         cmd.extend(["--output", str(output_dir)])
     if push:
         cmd.append("--push")
+    if codelab_id:
+        cmd.extend(["--id", str(codelab_id)])
+    if profile:
+        cmd.extend(["--profile", str(profile)])
+    if base_url:
+        cmd.extend(["--base-url", str(base_url)])
+    if session_file:
+        cmd.extend(["--session-file", str(session_file)])
 
     return _run_python_script(cmd) == 0
 

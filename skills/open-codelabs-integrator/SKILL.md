@@ -81,17 +81,25 @@ python3 harness_cli.py export-codelab --target my-bwai-workshop
 
 ### 2. Publish Bundle to Open Codelabs
 ```bash
-# Set target server profile or URL
+# Interactive onboarding (starts local stack or connects to server + browser auth)
+oc init
+
+# Or select a saved profile and authenticate manually
 oc connect use --name local
 oc auth login
 
-# Push manifest bundle directly
+# Push manifest bundle directly (returns codelab_id; pass --id for updates)
 oc codelab push --manifest output/open-codelabs/codelab.yaml
 ```
 
-### 3. One-Click Export & Push
+### 3. One-Click Export & Idempotent Push
 ```bash
+# Initial publish (automatically saves returned codelab_id into workshop.json & codelab.yaml)
+python3 harness_cli.py export-codelab --target my-bwai-workshop --push --profile local
+
+# Subsequent updates automatically reuse saved codelab_id (or override via --id / --base-url / --session-file)
 python3 harness_cli.py export-codelab --target my-bwai-workshop --push
+python3 harness_cli.py export-codelab --target my-bwai-workshop --push --id <codelab_id> --base-url http://localhost:8080
 ```
 
 ### 4. Connect AI Agent via MCP (`oc mcp serve`)
@@ -100,8 +108,9 @@ Start Open Codelabs MCP server for agentic automation:
 oc mcp serve
 ```
 Available Agent Tools:
-- `create_codelab`, `replace_codelab_steps`, `push_codelab`
-- `list_materials`, `add_material`
+- `get_connection`, `list_codelabs`, `get_codelab_bundle`
+- `create_codelab`, `update_codelab`, `replace_codelab_steps`
+- `list_materials`, `upload_material_asset`, `add_material`
 - `list_attendees`, `list_help_requests`, `resolve_help_request`
 - `get_workspace_info`, `list_workspace_branches`
 

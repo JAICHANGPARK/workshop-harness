@@ -159,6 +159,10 @@ def main():
     export_parser.add_argument("--target", required=True, help="Path to workshop project directory")
     export_parser.add_argument("--output", default=None, help="Target output directory for Open Codelabs bundle")
     export_parser.add_argument("--push", action="store_true", help="Push exported bundle via `oc codelab push`")
+    export_parser.add_argument("--id", dest="codelab_id", default=None, help="Existing Open Codelabs codelab ID for idempotent updates")
+    export_parser.add_argument("--profile", default=None, help="Saved `oc` connection profile name")
+    export_parser.add_argument("--base-url", default=None, help="Open Codelabs backend base URL override")
+    export_parser.add_argument("--session-file", default=None, help="`oc` session file path override")
 
     # export-colab command
     colab_parser = subparsers.add_parser("export-colab", help="Export Google Colab interactive notebooks (.ipynb) & badges")
@@ -315,7 +319,15 @@ def main():
         if not build_pdf(args.target):
             sys.exit(1)
     elif args.command == "export-codelab":
-        if not export_codelab(args.target, args.output, args.push):
+        if not export_codelab(
+            args.target,
+            args.output,
+            args.push,
+            codelab_id=args.codelab_id,
+            profile=args.profile,
+            base_url=args.base_url,
+            session_file=args.session_file,
+        ):
             sys.exit(1)
     elif args.command == "export-colab":
         if not export_colab(args.target, args.output, args.repo, args.test):

@@ -6,7 +6,10 @@ and end-to-end bundle exporters (Open Codelabs, Google Colab, Presentation Slide
 """
 
 import json
+import os
 import shutil
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -609,7 +612,9 @@ class TestWorkshopHarness(unittest.TestCase):
         self.assertIn('description: "Build \\"Production\\" MCP Tools: FastMCP & ADK"', codelab_yaml)
         self.assertIn("https://github.com/my-org/mcp-quoted-lab", codelab_yaml)
         self.assertNotIn("JAICHANGPARK/workshop-harness", codelab_yaml)
-        self.assertIn("duration:", codelab_yaml)
+        self.assertNotIn("duration:", codelab_yaml)
+        for required_key in ("version: 1", "is_public: true", 'guide_markdown: "guide.md"', "steps:", "materials:"):
+            self.assertIn(required_key, codelab_yaml)
 
         starter_nb = (mcp_dir / "output" / "colab" / "workshop_starter.ipynb").read_text(encoding="utf-8")
         self.assertIn("my-org/mcp-quoted-lab", starter_nb)
@@ -778,6 +783,135 @@ class TestWorkshopHarness(unittest.TestCase):
         manifest = json.loads((java_dir / "workshop.json").read_text(encoding="utf-8"))
         self.assertIn("sdk_versions", manifest)
         self.assertEqual(manifest["sdk_versions"]["source"], "snapshot")
+
+    def test_21_open_codelabs_cli_push_idempotency_and_error_handling(self):
+        """Verify `export_open_codelabs.py --push` fail-fast exit codes, global flags, and idempotent codelab_id sync."""
+        proj_dir = harness_cli.init_workshop(
+            name="oc-push-lab",
+            topic="Open Codelabs CLI Integration Lab",
+            target_dir=str(self.temp_dir),
+            stack_str="python,gemini",
+        )
+        script = proj_dir / "scripts" / "export_open_codelabs.py"
+        self.assertTrue(script.exists())
+
+        # Case A: missing `oc` on PATH must exit non-zero
+        env_no_oc = os.environ.copy()
+        env_no_oc["PATH"] = str(self.temp_dir / "empty_bin")
+        (self.temp_dir / "empty_bin").mkdir(exist_ok=True)
+        res_missing = subprocess.run(
+            [sys.executable, str(script), "--target", str(proj_dir), "--push"],
+            env=env_no_oc,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertNotEqual(res_missing.returncode, 0)
+        self.assertIn("oc", res_missing.stdout + res_missing.stderr)
+
+        # Case B: mock `oc` exits 1 -> must fail non-zero and surface stderr
+        mock_bin = self.temp_dir / "mock_bin"
+        mock_bin.mkdir(exist_ok=True)
+        mock_oc = mock_bin / "oc"
+        mock_oc.write_text(
+            "#!/usr/bin/env python3\n"
+            "import sys\n"
+            "print('Error: Unauthorized session. Run oc auth login.', file=sys.stderr)\n"
+            "sys.exit(1)\n",
+            encoding="utf-8",
+        )
+        os.chmod(mock_oc, 0o755)
+        env_with_oc = os.environ.copy()
+        env_with_oc["PATH"] = f"{mock_bin}:{os.environ.get('PATH', '')}"
+
+        res_fail = subprocess.run(
+            [sys.executable, str(script), "--target", str(proj_dir), "--push"],
+            env=env_with_oc,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertNotEqual(res_fail.returncode, 0)
+        self.assertIn("Unauthorized session", res_fail.stdout + res_fail.stderr)
+
+        # Case C: mock `oc` succeeds, persists codelab_id, and reuses --id on 2nd push
+        args_log = self.temp_dir / "oc_args.jsonl"
+        mock_oc.write_text(
+            "#!/usr/bin/env python3\n"
+            "import json, pathlib, sys\n"
+            f"log_path = pathlib.Path({str(args_log)!r})\n"
+            "argv = sys.argv[1:]\n"
+            "with log_path.open('a', encoding='utf-8') as f:\n"
+            "    f.write(json.dumps(argv) + '\\n')\n"
+            "has_id = '--id' in argv\n"
+            "cid = argv[argv.index('--id') + 1] if has_id else 'cl-test-123'\n"
+            "op = 'updated' if has_id else 'created'\n"
+            "print(json.dumps({'status': 'ok', 'operation': op, 'codelab_id': cid, 'steps': 3, 'quizzes': 0, 'materials': 2}))\n",
+            encoding="utf-8",
+        )
+        os.chmod(mock_oc, 0o755)
+
+        # 1st push with --profile and --base-url
+        res_1 = subprocess.run(
+            [
+                sys.executable,
+                str(script),
+                "--target",
+                str(proj_dir),
+                "--push",
+                "--profile",
+                "local",
+                "--base-url",
+                "http://localhost:8080",
+            ],
+            env=env_with_oc,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(res_1.returncode, 0, msg=res_1.stdout + res_1.stderr)
+        calls = [json.loads(line) for line in args_log.read_text(encoding="utf-8").splitlines() if line.strip()]
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(calls[0][:6], ["--json", "--profile", "local", "--base-url", "http://localhost:8080", "codelab"])
+        self.assertIn("push", calls[0])
+        self.assertIn("--manifest", calls[0])
+        self.assertNotIn("--id", calls[0])
+
+        manifest_after_1 = json.loads((proj_dir / "workshop.json").read_text(encoding="utf-8"))
+        self.assertEqual(manifest_after_1["open_codelabs"]["codelab_id"], "cl-test-123")
+        self.assertEqual(manifest_after_1["open_codelabs"]["profile"], "local")
+        yaml_after_1 = (proj_dir / "output" / "open-codelabs" / "codelab.yaml").read_text(encoding="utf-8")
+        self.assertIn('id: "cl-test-123"', yaml_after_1)
+
+        # 2nd push without --id automatically reuses saved codelab_id
+        res_2 = subprocess.run(
+            [sys.executable, str(script), "--target", str(proj_dir), "--push"],
+            env=env_with_oc,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(res_2.returncode, 0, msg=res_2.stdout + res_2.stderr)
+        calls = [json.loads(line) for line in args_log.read_text(encoding="utf-8").splitlines() if line.strip()]
+        self.assertEqual(len(calls), 2)
+        self.assertIn("--id", calls[1])
+        self.assertEqual(calls[1][calls[1].index("--id") + 1], "cl-test-123")
+        yaml_after_2 = (proj_dir / "output" / "open-codelabs" / "codelab.yaml").read_text(encoding="utf-8")
+        self.assertIn('id: "cl-test-123"', yaml_after_2)
+
+        # 3rd push with explicit --id overrides saved codelab_id
+        res_3 = subprocess.run(
+            [sys.executable, str(script), "--target", str(proj_dir), "--push", "--id", "cl-override-999"],
+            env=env_with_oc,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(res_3.returncode, 0, msg=res_3.stdout + res_3.stderr)
+        calls = [json.loads(line) for line in args_log.read_text(encoding="utf-8").splitlines() if line.strip()]
+        self.assertEqual(len(calls), 3)
+        self.assertIn("--id", calls[2])
+        self.assertEqual(calls[2][calls[2].index("--id") + 1], "cl-override-999")
 
 
 if __name__ == "__main__":
