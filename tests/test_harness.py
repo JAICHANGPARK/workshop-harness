@@ -726,7 +726,7 @@ class TestWorkshopHarness(unittest.TestCase):
         # 1. Verify December 2026 baseline snapshot
         snap = harness_cli.resolve_sdk_versions(["python", "adk"], live=False)
         self.assertEqual(snap["source"], "snapshot")
-        self.assertEqual(snap["versions"]["python"]["google-genai"], "3.6.1")
+        self.assertEqual(snap["versions"]["python"]["google-genai"], "3.8.0")
         self.assertEqual(snap["versions"]["python"]["anthropic"], "2.17.0")
         self.assertEqual(snap["versions"]["python"]["openai"], "3.63.0")
         self.assertEqual(snap["versions"]["npm"]["@google/genai"], "3.6.1")
@@ -912,6 +912,66 @@ class TestWorkshopHarness(unittest.TestCase):
         self.assertEqual(len(calls), 3)
         self.assertIn("--id", calls[2])
         self.assertEqual(calls[2][calls[2].index("--id") + 1], "cl-override-999")
+
+    def test_22_nano_banana_3_image_gen_workshop_harness(self):
+        """Verify Nano Banana 3 (gemini-nano-banana-3) routing, image_studio.py scaffolding, Colab, and verification."""
+        # 1. Natural language routing (KO/EN + Nano Banana 2.1 fallback)
+        ko_route = harness_cli.parse_natural_prompt("나노 바나나 3로 이미지 생성 핸즈온 워크숍 만들어줘")
+        self.assertEqual(ko_route["model"], "gemini-nano-banana-3")
+        self.assertIn("image-gen", ko_route["stack"].split(","))
+        self.assertEqual(ko_route["lang"], "ko")
+        self.assertIn("nanobanana3", ko_route["name"])
+
+        en_route = harness_cli.parse_natural_prompt(
+            "Build a 90 min Nano Banana 3 transparent PNG and layer decomposition workshop"
+        )
+        self.assertEqual(en_route["model"], "gemini-nano-banana-3")
+        self.assertIn("image-gen", en_route["stack"].split(","))
+        self.assertEqual(en_route["duration"], 90)
+
+        nb21_route = harness_cli.parse_natural_prompt("Nano Banana 2.1로 이미지 편집 실습 만들어줘")
+        self.assertEqual(nb21_route["model"], "gemini-nano-banana-2.1")
+        self.assertIn("image-gen", nb21_route["stack"].split(","))
+
+        # 2. Full scaffolding + compatibility audit + Colab/Codelabs export + verify_workshop
+        img_dir = harness_cli.init_workshop(
+            name="nano-banana-3-lab",
+            topic="나노 바나나 3 투명 배경 및 레이어 분해 이미지 생성 실습",
+            target_dir=str(self.temp_dir),
+            stack_str="python,gemini",
+        )
+        harness_cli.audit_compatibility("python,gemini,image-gen", str(img_dir))
+        self.assertTrue(harness_cli.export_colab(str(img_dir)))
+        self.assertTrue(harness_cli.export_codelab(str(img_dir)))
+
+        starter_img = (img_dir / "workshop" / "01_starter" / "image_studio.py").read_text(encoding="utf-8")
+        final_img = (img_dir / "workshop" / "02_final" / "image_studio.py").read_text(encoding="utf-8")
+        for text in (starter_img, final_img):
+            self.assertIn("gemini-nano-banana-3", text)
+            self.assertIn("v1beta", text)
+            self.assertIn("transparent", text)
+        self.assertIn("previous_interaction_id", final_img)
+        self.assertIn("thinking_level", final_img)
+
+        pyproject = (img_dir / "pyproject.toml").read_text(encoding="utf-8")
+        self.assertIn("google-genai>=3.8.0", pyproject)
+        self.assertIn("pillow>=", pyproject)
+
+        lab1 = (img_dir / "workshop" / "03_labs" / "01_lab_environment_and_client.md").read_text(encoding="utf-8")
+        lab3 = (img_dir / "workshop" / "03_labs" / "03_lab_end_to_end_pipeline.md").read_text(encoding="utf-8")
+        self.assertIn("gemini-nano-banana-3", lab1)
+        self.assertIn("image_studio.py", lab1)
+        self.assertIn("image_studio.py", lab3)
+
+        compat_md = (img_dir / "docs" / "00-architecture-compatibility-matrix.md").read_text(encoding="utf-8")
+        self.assertIn("Nano Banana 3", compat_md)
+        self.assertIn("v1beta", compat_md)
+
+        starter_nb = (img_dir / "output" / "colab" / "workshop_starter.ipynb").read_text(encoding="utf-8")
+        self.assertIn("pillow", starter_nb)
+        self.assertIn("gemini-nano-banana-3", starter_nb)
+
+        self.assertTrue(harness_cli.test_workshop(str(img_dir)))
 
 
 if __name__ == "__main__":
