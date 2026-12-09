@@ -16,7 +16,7 @@ from typing import Dict, List, Optional, Tuple
 # Verified December 2026 Stable SDK & Framework Snapshot
 DEFAULT_SDK_VERSIONS: Dict[str, Dict[str, str]] = {
     "python": {
-        "google-genai": "3.6.1",
+        "google-genai": "3.8.0",
         "anthropic": "2.17.0",
         "openai": "3.63.0",
         "google-adk": "2.14.0",
@@ -26,6 +26,7 @@ DEFAULT_SDK_VERSIONS: Dict[str, Dict[str, str]] = {
         "openai-agents": "0.24.0",
         "pydantic": "2.10.0",
         "requests": "2.32.0",
+        "pillow": "11.1.0",
     },
     "npm": {
         "@google/genai": "3.6.1",

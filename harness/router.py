@@ -47,7 +47,7 @@ def _resolve_provider_config(stack: list, model_name: str = None) -> dict:
     )
     wants_adk = any(k in stack for k in ["adk", "agents-cli", "google-adk", "google-agents-cli"])
     wants_gemini = (
-        any(k in stack for k in ["gemini", "google", "vertex", "flutter", "android", "genui", "a2ui", "gemini-live"])
+        any(k in stack for k in ["gemini", "google", "vertex", "flutter", "android", "genui", "a2ui", "gemini-live", "image-gen", "nano-banana"])
         or model_lower.startswith("gemini-")
         or wants_adk
         or (not wants_claude and not wants_openai)
@@ -185,11 +185,56 @@ def parse_natural_prompt(prompt: str) -> dict:
         or _has_ascii_kw("openai|chatgpt|gpt|astra|terra|luna|sunburst")
         or any(k in lower for k in ["오픈ai", "오픈에이아이", "챗gpt", "챗지피티", "지피티", "아스트라", "테라", "루나"])
     )
+    has_image_gen = (
+        (detected_model or "") in {
+            "gemini-nano-banana-3",
+            "gemini-nano-banana-2.1",
+            "gemini-3.1-flash-lite-image",
+            "gemini-3-pro-image",
+            "gpt-image-2.6-sunburst",
+            "gpt-image-2.6-flare",
+        }
+        or any(
+            k in lower
+            for k in [
+                "nano banana",
+                "nano-banana",
+                "nanobanana",
+                "나노 바나나",
+                "나노바나나",
+                "이미지 생성",
+                "이미지 편집",
+                "레이어 분해",
+                "투명 배경",
+                "image generation",
+                "image editing",
+                "layer decomposition",
+                "transparent png",
+                "画像生成",
+                "图像生成",
+            ]
+        )
+    )
     has_gemini = (
         explicit_provider == "google-gemini"
         or (detected_model or "").startswith("gemini-")
         or _has_ascii_kw("gemini|carbon|neon|hydrogen|argon")
-        or any(k in lower for k in ["제미나이", "카본", "네온", "하이드로젠", "아르곤", "나노 바나나", "nano banana", "ネオン"])
+        or any(
+            k in lower
+            for k in [
+                "제미나이",
+                "카본",
+                "네온",
+                "하이드로젠",
+                "아르곤",
+                "나노 바나나",
+                "나노바나나",
+                "nano banana",
+                "nano-banana",
+                "nanobanana",
+                "ネオン",
+            ]
+        )
     )
     has_embedding_gemma = (
         (detected_model or "").startswith("embeddinggemma-2")
@@ -224,8 +269,12 @@ def parse_natural_prompt(prompt: str) -> dict:
                 detected_model = MODEL_REGISTRY["openai-gpt"]["multimodal_computer_use"]
             elif _has_ascii_kw("luna") or "루나" in lower:
                 detected_model = MODEL_REGISTRY["openai-gpt"]["fast_lite"]
-            elif _has_ascii_kw("sunburst"):
-                detected_model = MODEL_REGISTRY["openai-gpt"]["image_default"]
+            elif has_image_gen or _has_ascii_kw("sunburst|flare"):
+                detected_model = (
+                    MODEL_REGISTRY["openai-gpt"]["image_fast"]
+                    if (_has_ascii_kw("flare|fast") or "고속" in lower)
+                    else MODEL_REGISTRY["openai-gpt"]["image_default"]
+                )
             else:
                 detected_model = MODEL_REGISTRY["openai-gpt"]["default_workhorse"]
         elif has_gemma_or_local and not has_gemini:
@@ -281,8 +330,13 @@ def parse_natural_prompt(prompt: str) -> dict:
                     detected_model = MODEL_REGISTRY["google-gemini"]["live_translate"]
                 else:
                     detected_model = MODEL_REGISTRY["google-gemini"]["live_multimodal"]
-            elif "nano banana" in lower or "나노 바나나" in lower:
-                detected_model = MODEL_REGISTRY["google-gemini"]["image_default"]
+            elif has_image_gen:
+                if any(k in lower for k in ["2.1", "nano banana 2", "나노 바나나 2", "나노바나나 2"]):
+                    detected_model = MODEL_REGISTRY["google-gemini"]["image_stable"]
+                elif _has_ascii_kw("lite") or "라이트" in lower:
+                    detected_model = MODEL_REGISTRY["google-gemini"]["image_lite"]
+                else:
+                    detected_model = MODEL_REGISTRY["google-gemini"]["image_default"]
             elif "3.8" in lower:
                 detected_model = MODEL_REGISTRY["google-gemini"]["fast_multimodal_flash"]
             else:
@@ -359,6 +413,8 @@ def parse_natural_prompt(prompt: str) -> dict:
     )
     if has_mcp:
         stack_items.append("mcp")
+    if has_image_gen:
+        stack_items.append("image-gen")
 
     seen_stack = []
     for s in stack_items:
@@ -437,6 +493,12 @@ def parse_natural_prompt(prompt: str) -> dict:
         slug_parts.append("mcp")
     if "gemini-live" in seen_stack:
         slug_parts.append("live")
+    if "image-gen" in seen_stack:
+        if detected_model == "gemini-nano-banana-3":
+            slug_parts.append("nanobanana3")
+        elif "nano-banana" in (detected_model or ""):
+            slug_parts.append("nanobanana")
+        slug_parts.append("image")
 
     stop_words = {
         "create", "build", "generate", "make", "scaffold", "please", "complete", "full",
@@ -446,6 +508,7 @@ def parse_natural_prompt(prompt: str) -> dict:
         "chatgpt", "gemini", "gemma", "gemma4", "embeddinggemma", "translategemma", "functiongemma",
         "medgemma", "shieldgemma", "google", "adk", "mcp", "fastmcp", "live", "flutter", "android", "genui", "a2ui",
         "sonnet", "opus", "fable", "haiku", "sol", "astra", "terra", "luna", "carbon", "neon", "hydrogen", "argon",
+        "nano", "banana", "nanobanana", "image", "images", "generation", "editing", "png", "transparent", "layer", "layers",
     }
     ascii_tokens = re.findall(r"[a-zA-Z][a-zA-Z0-9]{2,}", lower)
     extra_added = 0
