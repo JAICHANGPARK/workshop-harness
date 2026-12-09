@@ -1,6 +1,6 @@
 # CLAUDE.md - Claude Code Agent Instructions for Workshop Harness
 
-> Standard Claude Code Context & Instructions for Workshop Harness (22 Agent Skills)
+> Standard Claude Code Context & Instructions for Workshop Harness (23 Agent Skills)
 
 This repository provides native compatibility with **Anthropic Claude Code CLI**, **Claude Fable 5.2 / Claude Opus 5.5 / Claude Sonnet 5.5 / Claude Haiku 5.5**, and **Claude Desktop**.
 
@@ -13,7 +13,7 @@ This repository provides native compatibility with **Anthropic Claude Code CLI**
 ### 🤖 CRITICAL RULES FOR CLAUDE CODE:
 1. **🌐 Mandatory Autonomous Pre-Flight Web Search (`workshop-web-researcher`)**:
    - **Never rely on static model training data.** AI training weights contain obsolete/deprecated APIs and retired model tags.
-   - **Claude Code MUST AUTONOMOUSLY execute live web searches** (`search_web` / web search) before generating any workshop code, Colab notebooks, or curriculum to verify current SDK methods, modern imports, and active model tags (e.g. `gemini-4-carbon`, `gemini-4-neon`, `gemini-4-hydrogen`, `gemini-4-argon`, `gemini-3.8-flash`, `gemini-4-live`, `gemini-4-live-translate`, `gemini-omni-1.2-flash`, `claude-fable-5-2`, `claude-opus-5-5`, `claude-sonnet-5-5`, `claude-haiku-5-5`, `gpt-6-astra`, `gpt-6.1-sol`, `gpt-6.1-terra`, `gpt-6-luna`, `gemma4:e4b`, `gemma4:12b`, `gemma4:26b`, `embeddinggemma-2`, `translategemma`, `functiongemma`, `medgemma1.5`, `google-genai >= 3.6.1`, `anthropic >= 2.17.0`, `@anthropic-ai/sdk >= 1.7.0`, `openai >= 3.63.0`, `google-adk >= 2.14.0`, `litellm >= 1.84.0`, `google-agents-cli >= 1.4.1`, `com.google.genai:google-genai-kotlin:2.3.0`, `genui`, `firebase_ai`, `a2ui_flutter`).
+   - **Claude Code MUST AUTONOMOUSLY execute live web searches** (`search_web` / web search) before generating any workshop code, Colab notebooks, or curriculum to verify current SDK methods, modern imports, and active model tags (e.g. `gemini-4-carbon`, `gemini-4-neon`, `gemini-4-hydrogen`, `gemini-4-argon`, `gemini-3.8-flash`, `gemini-4-live`, `gemini-4-live-translate`, `gemini-nano-banana-3`, `gemini-omni-1.2-flash`, `claude-fable-5-2`, `claude-opus-5-5`, `claude-sonnet-5-5`, `claude-haiku-5-5`, `gpt-6-astra`, `gpt-6.1-sol`, `gpt-6.1-terra`, `gpt-6-luna`, `gemma4:e4b`, `gemma4:12b`, `gemma4:26b`, `embeddinggemma-2`, `translategemma`, `functiongemma`, `medgemma1.5`, `google-genai >= 3.8.0`, `anthropic >= 2.17.0`, `@anthropic-ai/sdk >= 1.7.0`, `openai >= 3.63.0`, `google-adk >= 2.14.0`, `litellm >= 1.84.0`, `google-agents-cli >= 1.4.1`, `com.google.genai:google-genai-kotlin:2.3.0`, `genui`, `firebase_ai`, `a2ui_flutter`).
 2. **🌍 Real-World Developer Language & Anti-Translationese Rule (실무 개발자 용어/문법 사용 & 영문 직역·번역투 절대 금지)**:
    - **English (EN)**: Write in clear, idiomatic, direct technical English.
    - **Korean (KO), Japanese (JA), and Chinese (ZH) Requests**: When generating or localizing documentation, `.md` files, presentation slides, runbooks, setup guides, or **code comments** in Korean, Japanese, or Chinese, **NEVER use awkward literal translations from English or stiff translationese grammar (영문 직역 및 번역투 문장 절대 금지)**. Always write the way local software engineers actually speak and write in practice:
@@ -40,6 +40,7 @@ This repository provides native compatibility with **Anthropic Claude Code CLI**
 | *"Create a 1-hour workshop for Local RAG with Gemma 4"* | Read `skills/workshop-web-researcher/SKILL.md` ➔ `skills/workshop-scaffolder/SKILL.md` | 1. Web search latest Gemma 4 & Ollama APIs<br>2. Run `python3 harness_cli.py prompt "Create a 1-hour workshop for Local RAG with Gemma 4"` |
 | *"Claude 최신 모델로 멀티 에이전트 워크숍 만들어줘"* / *"OpenAI GPT로 실습 만들어줘"* | Read `skills/workshop-web-researcher/SKILL.md` ➔ `skills/workshop-scaffolder/SKILL.md` | Run `python3 harness_cli.py prompt "<user prompt>"` (auto-infers provider, model & runs full 9-step build) |
 | *"Build Google ADK & agents-cli multi-agent lifecycle workshop"* | Read `skills/adk-workshop-builder/SKILL.md` + `skills/agents-cli-workshop-builder/SKILL.md` | Run `python3 harness_cli.py prompt "Build Google ADK & agents-cli multi-agent lifecycle workshop"` |
+| *"나노 바나나 3로 이미지 생성 워크숍 만들어줘"* | Read `skills/image-gen-workshop-builder/SKILL.md` | Run `python3 harness_cli.py prompt "나노 바나나 3로 이미지 생성 워크숍 만들어줘"` |
 | *"Build Android Jetpack Compose GenAI workshop with android CLI"* | Read `skills/android-workshop-builder/SKILL.md` | Run `python3 harness_cli.py prompt "Build Android Jetpack Compose GenAI workshop"` |
 | *"Build Flutter GenUI and A2UI dynamic surface workshop"* | Read `skills/flutter-workshop-builder/SKILL.md` + `skills/a2ui-workshop-builder/SKILL.md` | Run `python3 harness_cli.py prompt "Build Flutter GenUI and A2UI dynamic surface workshop"` |
 | *"List or audit workshop AI models and upgrade legacy tags"* | Read `skills/workshop-web-researcher/SKILL.md` | Run `python3 harness_cli.py list-models` or `python3 harness_cli.py audit-models --target <dir> --fix` |
@@ -54,7 +55,7 @@ This repository provides native compatibility with **Anthropic Claude Code CLI**
 
 ---
 
-## 📁 22 Specialized Agent Skills Index
+## 📁 23 Specialized Agent Skills Index
 
 Claude Code should inspect these Markdown skills whenever relevant:
 
@@ -80,6 +81,7 @@ Claude Code should inspect these Markdown skills whenever relevant:
 20. [`skills/a2ui-workshop-builder/SKILL.md`](skills/a2ui-workshop-builder/SKILL.md)
 21. [`skills/agents-cli-workshop-builder/SKILL.md`](skills/agents-cli-workshop-builder/SKILL.md)
 22. [`skills/eli5/SKILL.md`](skills/eli5/SKILL.md)
+23. [`skills/image-gen-workshop-builder/SKILL.md`](skills/image-gen-workshop-builder/SKILL.md)
 
 ---
 

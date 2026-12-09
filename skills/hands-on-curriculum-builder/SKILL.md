@@ -9,7 +9,7 @@ description: Builds step-by-step hands-on lab curriculum (Lab 1, Lab 2, Lab 3), 
 Modularizes workshop content into sequential, timed hands-on labs (60 to 120 minutes total). Enforces a clean separation between starter scaffolding (`01_starter`), reference solutions (`02_final`), step-by-step lab guides (`03_labs/README.md`), and structured prompt engineering packs (`prompt-pack/README.md`).
 
 > **Mandatory Pre-Flight Web Research Protocol**:
-> Before generating any lab code or instructions, the agent **MUST** perform live web searches (`search_web` / `workshop-web-researcher`) to verify the latest SDK syntax (e.g. `google-genai >= 3.2.0`, `anthropic >= 2.8.0`, `openai >= 3.50.0` Responses API, current LangChain/Ollama versions, latest model tags like `gemini-4-carbon`, `gemini-4-neon`, `gemini-4-hydrogen`, `gemini-3.8-flash`, `gemini-4-live`, `gemini-4-live-translate`, `claude-fable-5-2`, `claude-opus-5-5`, `claude-sonnet-5-5`, `gpt-6-astra`, `gpt-6.1-sol`, `gpt-6.1-terra`, `gemma4`) and ensure zero deprecated code.
+> Before generating any lab code or instructions, the agent **MUST** perform live web searches (`search_web` / `workshop-web-researcher`) to verify the latest SDK syntax (e.g. `google-genai >= 3.8.0`, `anthropic >= 2.8.0`, `openai >= 3.50.0` Responses API, current LangChain/Ollama versions, latest model tags like `gemini-4-carbon`, `gemini-4-neon`, `gemini-4-hydrogen`, `gemini-3.8-flash`, `gemini-4-live`, `gemini-4-live-translate`, `gemini-nano-banana-3`, `claude-fable-5-2`, `claude-opus-5-5`, `claude-sonnet-5-5`, `gpt-6-astra`, `gpt-6.1-sol`, `gpt-6.1-terra`, `gemma4`) and ensure zero deprecated code.
 
 ---
 
@@ -35,6 +35,16 @@ flowchart TD
     Live3["Lab 03: Real-time Multimodal (Camera/Video) & Live Tool Calling (30-35 min)<br>Stream JPEG video frames and execute non-blocking real-time function calling"]
 
     Live1 --> Live2 --> Live3
+```
+
+### Nano Banana 3 Image Generation & Editing Track (Python)
+```mermaid
+flowchart TD
+    Img1["Lab 01: Interactions API v1beta & Transparent PNG (15-20 min)<br>Configure gemini-nano-banana-3 with background='transparent'"]
+    Img2["Lab 02: Multi-Turn Conversational Editing (25-30 min)<br>Iterate with previous_interaction_id, aspect_ratio & 1K-8K resolution"]
+    Img3["Lab 03: Layer Decomposition & Verification (30-35 min)<br>Split scenes with thinking_level='high' & run verify_workshop.py"]
+
+    Img1 --> Img2 --> Img3
 ```
 
 ---

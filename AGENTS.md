@@ -11,7 +11,7 @@ This repository provides seamless integration for all AI Coding Agents including
 `workshop-harness` is an AI Agent Harness, Skill Suite, and CLI Automation Toolkit for technical workshops (Build with AI, DevFest, community coding labs).
 
 - **CLI Automation**: `python3 harness_cli.py` (backed by modular `harness/` core package)
-- **22 Agent Skills**: Located under `skills/*/SKILL.md`
+- **23 Agent Skills**: Located under `skills/*/SKILL.md`
 - **Document Templates**: Located under `templates/doc-templates/`
 
 ---
@@ -22,7 +22,7 @@ This repository provides seamless integration for all AI Coding Agents including
 >
 > 1. **🌐 Mandatory Autonomous Pre-Flight Web Search (`workshop-web-researcher`)**:
 >    - **NEVER rely solely on LLM internal parametric training data** when generating workshop curriculum, code samples, Colab notebooks, or setup guides. Parametric weights contain outdated/deprecated APIs and retired model tags.
->    - **You MUST AUTONOMOUSLY execute live web searches (`search_web` / web search)** BEFORE writing any code or documentation to verify the newest SDK syntax (e.g. `google-genai >= 3.6.1` SDK, `@google/genai >= 3.6.1`, `anthropic >= 2.17.0`, `@anthropic-ai/sdk >= 1.7.0`, `openai >= 3.63.0` Responses API, `google-adk >= 2.14.0`, `litellm >= 1.84.0`, `google-agents-cli >= 1.4.1`, `com.google.genai:google-genai-kotlin:2.3.0`, `compose-bom:2026.11.01`, `genui >= 0.10.0`, `firebase_ai`, `a2ui_flutter`), current model tags (e.g. `gemini-4-carbon`, `gemini-4-neon`, `gemini-4-hydrogen`, `gemini-4-argon`, `gemini-3.8-flash`, `gemini-4-live`, `gemini-4-live-translate`, `gemini-nano-banana-2.1`, `gemini-omni-1.2-flash`, `claude-fable-5-2`, `claude-opus-5-5`, `claude-sonnet-5-5`, `claude-haiku-5-5`, `gpt-6-astra`, `gpt-6.1-sol`, `gpt-6.1-terra`, `gpt-6-luna`, `gemma4:e4b`, `gemma4:12b`, `gemma4:26b`, `embeddinggemma-2`, `translategemma`, `functiongemma`, `medgemma1.5`, `qwen3.6`), and breaking changes.
+>    - **You MUST AUTONOMOUSLY execute live web searches (`search_web` / web search)** BEFORE writing any code or documentation to verify the newest SDK syntax (e.g. `google-genai >= 3.8.0` SDK, `@google/genai >= 3.6.1`, `anthropic >= 2.17.0`, `@anthropic-ai/sdk >= 1.7.0`, `openai >= 3.63.0` Responses API, `google-adk >= 2.14.0`, `litellm >= 1.84.0`, `google-agents-cli >= 1.4.1`, `com.google.genai:google-genai-kotlin:2.3.0`, `compose-bom:2026.11.01`, `genui >= 0.10.0`, `firebase_ai`, `a2ui_flutter`), current model tags (e.g. `gemini-4-carbon`, `gemini-4-neon`, `gemini-4-hydrogen`, `gemini-4-argon`, `gemini-3.8-flash`, `gemini-4-live`, `gemini-4-live-translate`, `gemini-nano-banana-3`, `gemini-nano-banana-2.1`, `gemini-omni-1.2-flash`, `claude-fable-5-2`, `claude-opus-5-5`, `claude-sonnet-5-5`, `claude-haiku-5-5`, `gpt-6-astra`, `gpt-6.1-sol`, `gpt-6.1-terra`, `gpt-6-luna`, `gemma4:e4b`, `gemma4:12b`, `gemma4:26b`, `embeddinggemma-2`, `translategemma`, `functiongemma`, `medgemma1.5`, `qwen3.6`), and breaking changes.
 >
 > 2. **🌍 Real-World Developer Language & Anti-Translationese Rule (실무 개발자 용어/문법 사용 & 영문 직역·번역투 절대 금지)**:
 >    - **English (EN)**: Write in clear, idiomatic, direct technical English.
@@ -59,6 +59,7 @@ This repository provides seamless integration for all AI Coding Agents including
 | *"Build Google ADK & agents-cli multi-agent lifecycle workshop"* | `workshop-web-researcher` ➔ `adk-workshop-builder` + `agents-cli-workshop-builder` | 1. Web search latest `google-adk` & `google-agents-cli`<br>2. `python3 harness_cli.py prompt "Build Google ADK & agents-cli multi-agent lifecycle workshop"` |
 | *"Build an MCP Server and Google ADK multi-agent workshop"* | `workshop-web-researcher` ➔ `adk-workshop-builder` | 1. Web search latest `mcp` (`FastMCP`) & `google-adk[mcp]` (`MCPToolset`)<br>2. `python3 harness_cli.py prompt "Build an MCP Server and Google ADK multi-agent workshop"` |
 | *"Build a Gemini 4 Live real-time voice/video workshop"* | `workshop-web-researcher` ➔ `hands-on-curriculum-builder` | 1. Web search latest `gemini-4-live` & `google-genai >= 3.2.0` (`thinking_level`, `send_context_update`)<br>2. `python3 harness_cli.py prompt "Build a Gemini 4 Live real-time voice workshop"` |
+| *"나노 바나나 3로 이미지 생성 워크숍 만들어줘"* | `workshop-web-researcher` ➔ `image-gen-workshop-builder` | 1. Web search latest `gemini-nano-banana-3` & `google-genai >= 3.8.0` (`interactions.create` `v1beta`)<br>2. `python3 harness_cli.py prompt "나노 바나나 3로 이미지 생성 워크숍 만들어줘"` |
 | *"Build Android Jetpack Compose GenAI workshop with android CLI"* | `workshop-web-researcher` ➔ `android-workshop-builder` | 1. Web search latest `com.google.genai` SDK & `android` CLI<br>2. `python3 harness_cli.py prompt "Build Android Jetpack Compose GenAI workshop"` |
 | *"Build Flutter GenUI and A2UI dynamic surface workshop"* | `workshop-web-researcher` ➔ `flutter-workshop-builder` + `a2ui-workshop-builder` | 1. Web search latest Flutter `genui` & `google_generative_ai`<br>2. `python3 harness_cli.py prompt "Build Flutter GenUI and A2UI dynamic surface workshop"` |
 | *"List or audit workshop AI models and upgrade legacy tags"* | `workshop-web-researcher` | `python3 harness_cli.py list-models` / `python3 harness_cli.py audit-models --target <dir> --fix` |
@@ -166,7 +167,7 @@ python3 harness_cli.py build-slides --target my-bwai-workshop
 
 ---
 
-## 📁 22 Agent Skills Index
+## 📁 23 Agent Skills Index
 
 When handling user requests, reference the specific skill instructions in `skills/`:
 
@@ -192,6 +193,7 @@ When handling user requests, reference the specific skill instructions in `skill
 20. [`skills/a2ui-workshop-builder/SKILL.md`](skills/a2ui-workshop-builder/SKILL.md)
 21. [`skills/agents-cli-workshop-builder/SKILL.md`](skills/agents-cli-workshop-builder/SKILL.md)
 22. [`skills/eli5/SKILL.md`](skills/eli5/SKILL.md)
+23. [`skills/image-gen-workshop-builder/SKILL.md`](skills/image-gen-workshop-builder/SKILL.md)
 
 ---
 

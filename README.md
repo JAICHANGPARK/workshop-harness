@@ -127,13 +127,13 @@ Workshop Harness adopts the open **[AGENTS.md specification](https://agents.md/)
 | **Attendee Capacity per TA** | **1 : 6 Attendees** | **1 : 25~30 Attendees** | **4-5x Support Capacity** | `live-debug-assistant` |
 | **Live Debugging MTTR** | **18 Min / Case** | **0.5 Min (30s) / Case** | **36x Faster Resolution** | `live-debug-assistant` |
 | **Live Session Delays** | **~35 Min Avg** | **< 3 Min** | **91.4% Delay Reduction** | `cross-architecture-checker` |
-| **Facilitator Labor Savings** | 100% Baseline | **15 Hours Saved** | **~2 Days Saved / Workshop** | All 22 Skills |
+| **Facilitator Labor Savings** | 100% Baseline | **15 Hours Saved** | **~2 Days Saved / Workshop** | All 23 Skills |
 
 > **Facilitator Live Debugging Tip**: When an attendee hits a terminal error during a live lab, invoking `live-debug-assistant` generates a 10-second hotfix command for immediate 30-second resolution.
 
 ---
 
-## 22 Specialized Agent Skills Specification
+## 23 Specialized Agent Skills Specification
 
 | # | Skill Name | Input / Trigger | Output & Artifacts | Primary Role |
 |---|---|---|---|---|
@@ -159,6 +159,7 @@ Workshop Harness adopts the open **[AGENTS.md specification](https://agents.md/)
 | 20 | [`a2ui-workshop-builder`](skills/a2ui-workshop-builder/SKILL.md) | A2UI / GenUI topic | `genui` + `WidgetCatalog` + `SurfaceController` | Builds cutting-edge Generative UI and A2UI declarative JSON streaming interactive workshops |
 | 21 | [`agents-cli-workshop-builder`](skills/agents-cli-workshop-builder/SKILL.md) | ADLC & `google-agents-cli` | 7 official ADLC skills, synthetic evals, Cloud Run / Agent Runtime deploy | Builds end-to-end Agent Development Lifecycle (ADLC) workshops using `google-agents-cli` (`google/agents-cli`) |
 | 22 | [`eli5`](skills/eli5/SKILL.md) | Any topic or error | Physical analogy + visual diagram | Concise Explain-Like-I'm-5 breakdown for live Q&A and onboarding |
+| 23 | [`image-gen-workshop-builder`](skills/image-gen-workshop-builder/SKILL.md) | Image gen / Nano Banana 3 | `image_studio.py` (transparent PNG, editing, layers), 3-stage labs | Builds Gemini Nano Banana 3 (`gemini-nano-banana-3`, `google-genai >= 3.8.0`) image generation and editing workshops |
 
 ---
 
