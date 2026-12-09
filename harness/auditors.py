@@ -298,6 +298,13 @@ def audit_compatibility(stack_str: str, target_dir: str = None):
             "risk": "Open laptop speakers trigger Voice Activity Detection (VAD) self-interruption loops; OS microphone permissions may block browser/CLI access; calling send_context_update() mid-session invalidates prompt prefix cache on the next turn; designed voices are not supported on gemini-4-live.",
             "fallback": "Mandate wired/Bluetooth earphones in RUNBOOK.md, default thinking_level='MINIMAL' for ~0.39s TTFA (use LOW/MEDIUM with behavior='NON_BLOCKING' for background tool calls), use preset voices or voice replication, and provide --check / text-input WebSocket mode for attendees without microphones."
         })
+    if any(k in stack for k in ["image-gen", "nano-banana", "image"]):
+        issues.append({
+            "tool": "Gemini Nano Banana 3 Image Generation & Editing (gemini-nano-banana-3, google-genai >= 3.8.0)",
+            "target": "All Attendee Laptops & Cloud Runtimes (Paid-Tier Quota, Layer Billing & v1beta Timeout)",
+            "risk": "Nano Banana 3 Interactions API features (native alpha transparency, layer decomposition, 4K/8K upscaling) require v1beta, paid-tier GEMINI_API_KEY quota, and extended HTTP timeout (300_000ms); layer decomposition bills each output layer as a separate image.",
+            "fallback": "Pin google-genai>=3.8.0 and pillow>=11.1.0, configure http_options={'api_version': 'v1beta', 'timeout': 300_000}, default workshop runs to 1K/2K resolution, provide gemini-nano-banana-2.1 / gemini-3.1-flash-lite-image fallback, and support offline --check mode with stdlib PNG output."
+        })
     if any(k in stack for k in ["adk", "google-adk"]):
         issues.append({
             "tool": "Google Agent Development Kit (ADK >= 2.14.0 & adk web)",

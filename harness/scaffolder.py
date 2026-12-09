@@ -41,7 +41,7 @@ def init_workshop(
     if model_name is None and not any(k in stack for k in ["claude", "anthropic", "openai", "gpt", "gemini"]):
         inferred = parse_natural_prompt(topic)
         inferred_stack = inferred["stack"].split(",")
-        for extra_cap in ["embeddinggemma", "mcp", "gemini-live"]:
+        for extra_cap in ["embeddinggemma", "mcp", "gemini-live", "image-gen"]:
             if extra_cap in inferred_stack and extra_cap not in stack:
                 stack.append(extra_cap)
                 stack_str = ",".join(stack)
@@ -53,9 +53,9 @@ def init_workshop(
             model_name = inferred["model"]
         elif inferred["model"] != MODEL_REGISTRY["google-gemini"]["default_workhorse"]:
             model_name = inferred["model"]
-    elif not any(k in stack for k in ["mcp", "fastmcp", "gemini-live"]):
+    elif not any(k in stack for k in ["mcp", "fastmcp", "gemini-live", "image-gen", "nano-banana", "image"]):
         inferred_extra = parse_natural_prompt(topic)["stack"].split(",")
-        for extra_cap in ["mcp", "gemini-live"]:
+        for extra_cap in ["mcp", "gemini-live", "image-gen"]:
             if extra_cap in inferred_extra and extra_cap not in stack:
                 stack.append(extra_cap)
                 stack_str = ",".join(stack)
@@ -148,6 +148,14 @@ def init_workshop(
     has_agents_cli = any(k in stack for k in ["agents-cli", "google-agents-cli"])
     has_mcp_stack = any(k in stack for k in ["mcp", "fastmcp"])
     has_live_stack = any(k in stack for k in ["gemini-live", "live"]) or default_cloud_model in {"gemini-4-live", "gemini-4-live-translate"}
+    has_image_stack = any(k in stack for k in ["image-gen", "nano-banana", "image"]) or default_cloud_model in {
+        "gemini-nano-banana-3",
+        "gemini-nano-banana-2.1",
+        "gemini-3.1-flash-lite-image",
+        "gemini-3-pro-image",
+        "gpt-image-2.6-sunburst",
+        "gpt-image-2.6-flare",
+    }
     requires_python = ">=3.11" if has_agents_cli else ">=3.10"
     py_deps = []
     if wants_gemini:
@@ -171,6 +179,8 @@ def init_workshop(
             py_deps.append(f'    "litellm>={py_v["litellm"]}",')
     if has_mcp_stack:
         py_deps.append(f'    "mcp[cli]>={py_v["mcp"]}",')
+    if has_image_stack:
+        py_deps.append(f'    "pillow>={py_v["pillow"]}",')
     py_deps_block = "\n".join(py_deps) + "\n"
     workshop_pyproject = f"""[project]
 name = "{name}"
@@ -3122,6 +3132,333 @@ if __name__ == "__main__":
                 with open(project_dir / "workshop" / "02_final" / "main.py", "w", encoding="utf-8") as f:
                     f.write(live_final_main)
 
+        if has_image_stack:
+            image_model_default = (
+                default_cloud_model
+                if default_cloud_model
+                in {
+                    "gemini-nano-banana-3",
+                    "gemini-nano-banana-2.1",
+                    "gemini-3.1-flash-lite-image",
+                    "gemini-3-pro-image",
+                }
+                else MODEL_REGISTRY["google-gemini"]["image_default"]
+            )
+            starter_image_py = f'''#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+Gemini Nano Banana 3 Image Studio Starter (google-genai >= 3.8.0)
+Model: {image_model_default} (Interactions API v1beta)
+Supports: native RGBA alpha transparency, multi-turn editing, 1K-8K resolution, layer decomposition.
+Run offline smoke check:
+  python3 image_studio.py --check
+"""
+
+import argparse
+import base64
+import os
+import struct
+import zlib
+from pathlib import Path
+
+try:
+    from google import genai
+except ImportError:
+    genai = None
+
+IMAGE_MODEL = os.getenv("GEMINI_IMAGE_MODEL", "{image_model_default}")
+
+
+def _write_offline_sample_png(path: Path) -> Path:
+    """Write a minimal valid 4x4 RGBA transparent PNG using stdlib only for offline --check."""
+    width, height = 4, 4
+    row = b"\\x00" + (b"\\x25\\x63\\xeb\\xff\\x00\\x00\\x00\\x00" * 2)
+    raw = row * height
+
+    def _chunk(tag: bytes, data: bytes) -> bytes:
+        crc = zlib.crc32(tag + data) & 0xFFFFFFFF
+        return struct.pack("!I", len(data)) + tag + data + struct.pack("!I", crc)
+
+    ihdr = struct.pack("!IIBBBBB", width, height, 8, 6, 0, 0, 0)
+    png_bytes = b"\\x89PNG\\r\\n\\x1a\\n" + _chunk(b"IHDR", ihdr) + _chunk(b"IDAT", zlib.compress(raw)) + _chunk(b"IEND", b"")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(png_bytes)
+    return path
+
+
+def build_transparent_request(prompt: str, aspect_ratio: str = "1:1", image_size: str = "2K") -> dict:
+    """TODO [Lab 01]: Configure Nano Banana 3 Interactions API payload for transparent RGBA PNG generation."""
+    return {{
+        "model": IMAGE_MODEL,
+        "input": prompt,
+        "response_format": {{
+            "type": "image",
+            "background": "transparent",
+            "mime_type": "image/png",
+            "aspect_ratio": aspect_ratio,
+            "image_size": image_size,
+        }},
+    }}
+
+
+# TODO [Lab 02]: Implement build_edit_request(edit_instruction, previous_interaction_id, image_size="2K")
+# TODO [Lab 03]: Implement build_layer_decomposition_request(scene_prompt, image_size="2K", thinking_level="high")
+
+
+def generate_and_save(prompt: str, aspect_ratio: str = "1:1", image_size: str = "2K", out_dir: str = "output_images") -> list:
+    """Run Nano Banana 3 image generation via Interactions API v1beta, or emit a valid offline sample PNG."""
+    out_path = Path(out_dir)
+    out_path.mkdir(parents=True, exist_ok=True)
+    payload = build_transparent_request(prompt, aspect_ratio=aspect_ratio, image_size=image_size)
+    api_key = os.environ.get("GEMINI_API_KEY", "").strip()
+
+    if not genai or not api_key or api_key == "YOUR_GEMINI_API_KEY_HERE":
+        sample_file = _write_offline_sample_png(out_path / "starter_preview.png")
+        print(f"[Offline Image Starter] model={{IMAGE_MODEL}} saved={{sample_file}}")
+        return [str(sample_file)]
+
+    client = genai.Client(api_key=api_key, http_options={{"api_version": "v1beta", "timeout": 300_000}})
+    interaction = client.interactions.create(**payload)
+    saved = []
+    if getattr(interaction, "output_image", None) and getattr(interaction.output_image, "data", None):
+        target_file = out_path / "starter_output.png"
+        target_file.write_bytes(base64.b64decode(interaction.output_image.data))
+        saved.append(str(target_file))
+    return saved
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Gemini Nano Banana 3 Image Studio Starter")
+    parser.add_argument("--prompt", default="A sleek ceramic coffee mug studio icon with crisp silhouette edges")
+    parser.add_argument("--aspect-ratio", default="1:1")
+    parser.add_argument("--image-size", default="2K")
+    parser.add_argument("--out-dir", default="output_images")
+    parser.add_argument("--check", action="store_true", help="Run offline smoke check and exit")
+    args = parser.parse_args()
+
+    if args.check:
+        req = build_transparent_request(args.prompt, aspect_ratio=args.aspect_ratio, image_size=args.image_size)
+        print(f"[Nano Banana 3 Starter Check OK] model={{req['model']}} background={{req['response_format']['background']}}")
+        return
+
+    generate_and_save(args.prompt, aspect_ratio=args.aspect_ratio, image_size=args.image_size, out_dir=args.out_dir)
+
+
+if __name__ == "__main__":
+    main()
+'''
+            final_image_py = f'''#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+Gemini Nano Banana 3 Image Studio Reference Solution (google-genai >= 3.8.0)
+Model: {image_model_default}
+Features:
+  - Native RGBA alpha transparency via Interactions API v1beta (background="transparent")
+  - Multi-turn conversational editing via previous_interaction_id
+  - Pixel-registered Layer Decomposition with thinking_level="high"
+  - Offline smoke check (--check) using stdlib PNG writer
+Run offline smoke check:
+  python3 image_studio.py --check
+"""
+
+import argparse
+import base64
+import os
+import struct
+import tempfile
+import zlib
+from pathlib import Path
+
+try:
+    from google import genai
+except ImportError:
+    genai = None
+
+IMAGE_MODEL = os.getenv("GEMINI_IMAGE_MODEL", "{image_model_default}")
+
+
+def _write_offline_sample_png(path: Path) -> Path:
+    """Write a minimal valid 4x4 RGBA transparent PNG using stdlib only for offline verification."""
+    width, height = 4, 4
+    row = b"\\x00" + (b"\\x10\\xb9\\x81\\xff\\x00\\x00\\x00\\x00" * 2)
+    raw = row * height
+
+    def _chunk(tag: bytes, data: bytes) -> bytes:
+        crc = zlib.crc32(tag + data) & 0xFFFFFFFF
+        return struct.pack("!I", len(data)) + tag + data + struct.pack("!I", crc)
+
+    ihdr = struct.pack("!IIBBBBB", width, height, 8, 6, 0, 0, 0)
+    png_bytes = b"\\x89PNG\\r\\n\\x1a\\n" + _chunk(b"IHDR", ihdr) + _chunk(b"IDAT", zlib.compress(raw)) + _chunk(b"IEND", b"")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(png_bytes)
+    return path
+
+
+def build_transparent_request(prompt: str, aspect_ratio: str = "1:1", image_size: str = "2K") -> dict:
+    """Lab 01: Build Interactions API v1beta request for native alpha-transparent RGBA PNG generation."""
+    return {{
+        "model": IMAGE_MODEL,
+        "input": prompt,
+        "response_format": {{
+            "type": "image",
+            "background": "transparent",
+            "mime_type": "image/png",
+            "aspect_ratio": aspect_ratio,
+            "image_size": image_size,
+        }},
+    }}
+
+
+def build_edit_request(edit_instruction: str, previous_interaction_id: str, image_size: str = "2K") -> dict:
+    """Lab 02: Build stateful multi-turn editing request referencing previous_interaction_id."""
+    return {{
+        "model": IMAGE_MODEL,
+        "input": edit_instruction,
+        "previous_interaction_id": previous_interaction_id,
+        "response_format": {{
+            "type": "image",
+            "mime_type": "image/png",
+            "image_size": image_size,
+        }},
+    }}
+
+
+def build_layer_decomposition_request(
+    scene_prompt: str,
+    image_size: str = "2K",
+    thinking_level: str = "high",
+) -> dict:
+    """Lab 03: Build pixel-registered RGBA layer decomposition request with high visual thinking."""
+    prompt = (
+        f"{{scene_prompt}}. Decompose the scene into separate, pixel-registered full-canvas PNG layers: "
+        "(1) Layer 0 as the clean inpainted background, (2) Layer 1 as the primary subject, "
+        "and (3) Layer 2 as foreground accents with exact coordinate alignment."
+    )
+    return {{
+        "model": IMAGE_MODEL,
+        "input": prompt,
+        "response_format": {{
+            "type": "image",
+            "background": "transparent",
+            "mime_type": "image/png",
+            "image_size": image_size,
+        }},
+        "generation_config": {{
+            "thinking_level": thinking_level,
+        }},
+    }}
+
+
+def generate_and_save(
+    mode: str = "transparent",
+    prompt: str = "A brass steampunk compass game icon with crisp silhouette edges.",
+    edit_instruction: str = "Add a subtle warm rim light on the right edge.",
+    previous_id: str = None,
+    aspect_ratio: str = "1:1",
+    image_size: str = "2K",
+    out_dir: str = "output_images",
+) -> list:
+    """Execute Nano Banana 3 generation/editing/layer decomposition or offline fallback PNG output."""
+    out_path = Path(out_dir)
+    out_path.mkdir(parents=True, exist_ok=True)
+
+    if mode == "edit" and previous_id:
+        payload = build_edit_request(edit_instruction, previous_id, image_size=image_size)
+    elif mode == "layers":
+        payload = build_layer_decomposition_request(prompt, image_size=image_size, thinking_level="high")
+    else:
+        payload = build_transparent_request(prompt, aspect_ratio=aspect_ratio, image_size=image_size)
+
+    api_key = os.environ.get("GEMINI_API_KEY", "").strip()
+    if not genai or not api_key or api_key == "YOUR_GEMINI_API_KEY_HERE":
+        if mode == "layers":
+            files = [
+                str(_write_offline_sample_png(out_path / "layer_0_background.png")),
+                str(_write_offline_sample_png(out_path / "layer_1_subject.png")),
+            ]
+        else:
+            files = [str(_write_offline_sample_png(out_path / f"{{mode}}_sample.png"))]
+        print(f"[Offline Image Reference] model={{IMAGE_MODEL}} mode={{mode}} files={{files}}")
+        return files
+
+    client = genai.Client(api_key=api_key, http_options={{"api_version": "v1beta", "timeout": 300_000}})
+    interaction = client.interactions.create(**payload)
+    saved = []
+
+    outputs = getattr(interaction, "outputs", None) or []
+    for idx, part in enumerate(outputs):
+        raw_b64 = getattr(part, "data", None)
+        if raw_b64:
+            target_file = out_path / f"{{mode}}_{{idx}}.png"
+            target_file.write_bytes(base64.b64decode(raw_b64))
+            saved.append(str(target_file))
+
+    if not saved and getattr(interaction, "output_image", None) and getattr(interaction.output_image, "data", None):
+        target_file = out_path / f"{{mode}}_output.png"
+        target_file.write_bytes(base64.b64decode(interaction.output_image.data))
+        saved.append(str(target_file))
+
+    print(f"[Nano Banana 3] interaction_id={{getattr(interaction, 'id', 'n/a')}} saved={{saved}}")
+    return saved
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Gemini Nano Banana 3 Image Studio Reference Solution")
+    parser.add_argument("--mode", choices=["transparent", "edit", "layers"], default="transparent")
+    parser.add_argument("--prompt", default="A brass steampunk compass game icon with crisp silhouette edges.")
+    parser.add_argument("--edit-instruction", default="Add a subtle warm rim light on the right edge.")
+    parser.add_argument("--previous-id", default=None)
+    parser.add_argument("--aspect-ratio", default="1:1")
+    parser.add_argument("--image-size", default="2K")
+    parser.add_argument("--out-dir", default="output_images")
+    parser.add_argument("--check", action="store_true", help="Run offline smoke check and exit")
+    args = parser.parse_args()
+
+    if args.check:
+        req_t = build_transparent_request(args.prompt, aspect_ratio=args.aspect_ratio, image_size=args.image_size)
+        req_e = build_edit_request(args.edit_instruction, "sample-interaction-id", image_size=args.image_size)
+        req_l = build_layer_decomposition_request(args.prompt, image_size=args.image_size, thinking_level="high")
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            sample_png = _write_offline_sample_png(Path(tmp_dir) / "verify.png")
+            assert sample_png.read_bytes().startswith(b"\\x89PNG\\r\\n\\x1a\\n")
+        print(
+            f"[Nano Banana 3 Final Check OK] model={{IMAGE_MODEL}} "
+            f"modes={{len([req_t, req_e, req_l])}} thinking={{req_l['generation_config']['thinking_level']}}"
+        )
+        return
+
+    generate_and_save(
+        mode=args.mode,
+        prompt=args.prompt,
+        edit_instruction=args.edit_instruction,
+        previous_id=args.previous_id,
+        aspect_ratio=args.aspect_ratio,
+        image_size=args.image_size,
+        out_dir=args.out_dir,
+    )
+
+
+if __name__ == "__main__":
+    main()
+'''
+            with open(project_dir / "workshop" / "01_starter" / "image_studio.py", "w", encoding="utf-8") as f:
+                f.write(starter_image_py)
+            with open(project_dir / "workshop" / "02_final" / "image_studio.py", "w", encoding="utf-8") as f:
+                f.write(final_image_py)
+
+            if not is_adk and not has_mcp_stack and not has_live_stack:
+                image_final_main = final_main.replace(
+                    '    print("\\nAll Workshop Labs Completed Successfully!")',
+                    '    from image_studio import IMAGE_MODEL, build_transparent_request, build_edit_request, build_layer_decomposition_request\n'
+                    '    t_req = build_transparent_request("Studio icon", aspect_ratio="1:1", image_size="2K")\n'
+                    '    e_req = build_edit_request("Add rim light", "demo-interaction-id")\n'
+                    '    l_req = build_layer_decomposition_request("Coastal lighthouse poster", thinking_level="high")\n'
+                    '    print(f"\\n[Nano Banana 3 Image Studio Verified] model={IMAGE_MODEL} | bg={t_req[\'response_format\'][\'background\']} | edit_key={e_req[\'previous_interaction_id\']} | thinking={l_req[\'generation_config\'][\'thinking_level\']}")\n'
+                    '    print("\\nAll Workshop Labs Completed Successfully!")',
+                )
+                with open(project_dir / "workshop" / "02_final" / "main.py", "w", encoding="utf-8") as f:
+                    f.write(image_final_main)
+
         # Also create modular lab files in workshop/03_labs/
         labs_dir = project_dir / "workshop" / "03_labs"
         timeline_blocks = build_session_timeline(duration_val)
@@ -4150,6 +4487,189 @@ Dynamically update system instructions mid-session via `await session.send_conte
 
 ## Bonus Challenge (Fast Finishers)
 - Set `GEMINI_LIVE_MODEL=gemini-4-live-translate` to test real-time speech-to-speech translation across 70+ languages.
+""")
+        elif has_image_stack:
+            if final_lang == "ko":
+                with open(labs_dir / "README.md", "w", encoding="utf-8") as f:
+                    f.write(f"""# {topic} - Nano Banana 3 이미지 생성 핸즈온 실습 가이드
+
+**{topic}** 세션의 단계별 실습 가이드입니다.
+실습 코드는 `workshop/01_starter/image_studio.py` 및 `main.py`에서 작성하고, 막히는 부분이 있으면 `workshop/02_final/` 정답 코드를 참고하세요.
+
+---
+
+## 세션 진행 순서 (총 {duration_val}분)
+
+- **오프닝 ({t_range['opening']})**: Nano Banana 3(`{image_model_default}`) 아키텍처 소개 및 환경 점검 (`./scripts/check_env.sh`)
+- **Lab 01 ({t_range['lab1']})**: Interactions API `v1beta` 연결 및 투명 배경(RGBA PNG) 생성 (`01_lab_environment_and_client.md`)
+- **Lab 02 ({t_range['lab2']})**: `previous_interaction_id` 기반 멀티턴 이미지 편집 및 해상도/비율 제어 (`02_lab_structured_outputs.md`)
+{break_line_ko}- **Lab 03 ({t_range['lab3']})**: `thinking_level="high"` 레이어 분해(Layer Decomposition) 및 자동 검증 (`03_lab_end_to_end_pipeline.md`)
+- **마무리 ({t_range['qa']})**: Q&A 및 피드백 설문
+
+---
+
+## 단계별 실습 문서
+
+1. **[Lab 01: Nano Banana 3 환경 점검 및 투명 배경 PNG 생성](./01_lab_environment_and_client.md)**
+2. **[Lab 02: 멀티턴 이미지 편집 및 해상도·비율 제어](./02_lab_structured_outputs.md)**
+3. **[Lab 03: 레이어 분해(Layer Decomposition) 및 자동 검증](./03_lab_end_to_end_pipeline.md)**
+""")
+                with open(labs_dir / "01_lab_environment_and_client.md", "w", encoding="utf-8") as f:
+                    f.write(f"""# Lab 01: Nano Banana 3 환경 점검 및 투명 배경 PNG 생성
+
+## 실습 목표
+`./scripts/check_env.sh`로 개발 환경을 점검하고, `google-genai >= 3.8.0`의 Interactions API `v1beta`(`timeout=300_000`)로 `{image_model_default}` 투명 배경(RGBA PNG) 생성 요청을 구성합니다.
+
+## 실습 순서
+1. `./scripts/check_env.sh` (Windows는 `.\\scripts\\check_env.ps1`)를 실행해 Python, `pillow`, `.env`의 `GEMINI_API_KEY`(유료 티어 권장)를 확인합니다.
+2. `workshop/01_starter/image_studio.py`를 열고 `TODO [Lab 01]`의 `build_transparent_request()` 설정(`background="transparent"`, `mime_type="image/png"`)을 확인합니다.
+3. 오프라인 스모크 테스트로 문법과 요청 페이로드를 검증합니다:
+   ```bash
+   python3 workshop/01_starter/image_studio.py --check
+   ```
+4. API 키가 설정되어 있다면 실제 PNG 이미지를 생성해 봅니다:
+   ```bash
+   python3 workshop/01_starter/image_studio.py --prompt "Brass steampunk compass game icon" --image-size 2K
+   ```
+
+## 예상 출력 결과
+- `[Nano Banana 3 Starter Check OK]`와 설정된 모델(`{image_model_default}`)이 출력됩니다.
+
+## 막혔을 때 바로 합류하기 (Checkpoint)
+- 유료 티어 키가 아직 없다면 `--check` 또는 키 미설정 상태의 오프라인 폴백 샘플 PNG 생성 모드로 실습을 이어갈 수 있습니다.
+""")
+                with open(labs_dir / "02_lab_structured_outputs.md", "w", encoding="utf-8") as f:
+                    f.write(f"""# Lab 02: 멀티턴 이미지 편집 및 해상도·비율 제어
+
+## 실습 목표
+`previous_interaction_id`를 전달해 이전 생성 이미지를 유지하면서 부분 편집을 수행하고, `aspect_ratio`(`1:1`, `16:9`, `9:16`)와 `image_size`(`1K`, `2K`, `4K`, `8K`) 옵션을 제어합니다.
+
+## 실습 순서
+1. `workshop/01_starter/image_studio.py`의 `TODO [Lab 02]` 위치를 확인하고 `build_edit_request(edit_instruction, previous_interaction_id, image_size="2K")`를 구현합니다.
+2. `workshop/02_final/image_studio.py`의 `build_edit_request()` 구현과 비교합니다.
+3. 단순 생성 시 `client.models.generate_content(..., config=GenerateContentConfig(response_modalities=["IMAGE"], image_config=ImageConfig(...)))` 방식과의 차이점을 확인합니다.
+
+## 예상 출력 결과
+- 이전 `interaction.id`를 이어받아 일관된 구도를 유지한 채 조명·스타일 수정이 반영됩니다.
+
+## 심화 과제 (빠르게 완료한 참가자용)
+- 워크숍 기본 해상도(`2K`) 대신 `1K`와 `4K`의 생성 지연 시간과 디테일 차이를 비교해 보세요.
+""")
+                with open(labs_dir / "03_lab_end_to_end_pipeline.md", "w", encoding="utf-8") as f:
+                    f.write(f"""# Lab 03: 레이어 분해(Layer Decomposition) 및 자동 검증
+
+## 실습 목표
+`thinking_level="high"`를 지정해 장면을 배경(Layer 0)과 전경 요소(Layer 1+) RGBA PNG로 분리하고, 과금 정책·SynthID 워터마크 및 `verify_workshop.py` 자동 검증을 확인합니다.
+
+## 실습 순서
+1. 정답 코드를 실행해 3가지 모드(`transparent`, `edit`, `layers`) 구성과 파이프라인을 확인합니다:
+   ```bash
+   python3 workshop/02_final/image_studio.py --check
+   python3 workshop/02_final/main.py
+   ```
+2. 레이어 분해 요청 시 각 레이어가 개별 출력 이미지로 과금되므로 워크숍에서는 `2K` 해상도와 최대 3-4개 레이어로 제한하는 모범 사례를 확인합니다.
+3. 생성된 이미지에는 보이지 않는 SynthID 디지털 워터마크 및 C2PA 메타데이터가 자동 포함됩니다.
+4. 워크숍 전체 무결성 검증을 실행합니다:
+   ```bash
+   python3 scripts/verify_workshop.py .
+   ```
+
+## 예상 출력 결과
+- `[Nano Banana 3 Image Studio Verified]` 및 `All Workshop Harness Integrity Tests PASSED!`가 출력됩니다.
+
+## 심화 과제 (빠르게 완료한 참가자용)
+- `GEMINI_IMAGE_MODEL=gemini-nano-banana-2.1` 또는 `gemini-3.1-flash-lite-image`로 전환해 Flash 기반 고속 생성 속도와 품질을 비교해 보세요.
+""")
+            else:
+                with open(labs_dir / "README.md", "w", encoding="utf-8") as f:
+                    f.write(f"""# {topic} - Nano Banana 3 Image Generation Hands-on Guide
+
+This guide outlines the session schedule and step-by-step objectives for the **{topic}** workshop.
+Write your code in `workshop/01_starter/image_studio.py` and `main.py`, and refer to `workshop/02_final/` if you get stuck.
+
+---
+
+## Session Schedule ({duration_val} minutes total)
+
+- **Opening ({t_range['opening']})**: Nano Banana 3 (`{image_model_default}`) architecture & environment check (`./scripts/check_env.sh`)
+- **Lab 01 ({t_range['lab1']})**: Interactions API `v1beta` connection & native RGBA transparent PNG generation (`01_lab_environment_and_client.md`)
+- **Lab 02 ({t_range['lab2']})**: Multi-turn editing with `previous_interaction_id` & aspect ratio/resolution control (`02_lab_structured_outputs.md`)
+{break_line_en}- **Lab 03 ({t_range['lab3']})**: Layer Decomposition (`thinking_level="high"`) & automated verification (`03_lab_end_to_end_pipeline.md`)
+- **Wrap-Up ({t_range['qa']})**: Q&A and feedback survey
+
+---
+
+## Step-by-Step Labs
+
+1. **[Lab 01: Nano Banana 3 Setup & Transparent RGBA PNG Generation](./01_lab_environment_and_client.md)**
+2. **[Lab 02: Multi-Turn Editing & Resolution/Aspect Control](./02_lab_structured_outputs.md)**
+3. **[Lab 03: Layer Decomposition & Automated Verification](./03_lab_end_to_end_pipeline.md)**
+""")
+                with open(labs_dir / "01_lab_environment_and_client.md", "w", encoding="utf-8") as f:
+                    f.write(f"""# Lab 01: Nano Banana 3 Setup & Transparent RGBA PNG Generation
+
+## Objective
+Verify your environment with `./scripts/check_env.sh` and configure `{image_model_default}` via `google-genai >= 3.8.0` Interactions API (`v1beta`, `timeout=300_000`) for native alpha-transparent RGBA PNG generation.
+
+## Instructions
+1. Run `./scripts/check_env.sh` (or `.\\scripts\\check_env.ps1` on Windows) to verify Python, `pillow`, and `GEMINI_API_KEY` (paid tier recommended).
+2. Open `workshop/01_starter/image_studio.py` and inspect `TODO [Lab 01]` in `build_transparent_request()`.
+3. Run the offline smoke check:
+   ```bash
+   python3 workshop/01_starter/image_studio.py --check
+   ```
+4. If your API key is configured, generate a live 2K transparent PNG:
+   ```bash
+   python3 workshop/01_starter/image_studio.py --prompt "Brass steampunk compass game icon" --image-size 2K
+   ```
+
+## Expected Output
+- `[Nano Banana 3 Starter Check OK]` with `model={image_model_default}` and `background=transparent`.
+
+## Checkpoint Catch-Up
+- Without a paid-tier key, use `--check` or the built-in offline sample PNG fallback to continue the labs seamlessly.
+""")
+                with open(labs_dir / "02_lab_structured_outputs.md", "w", encoding="utf-8") as f:
+                    f.write("""# Lab 02: Multi-Turn Editing & Resolution/Aspect Control
+
+## Objective
+Perform stateful conversational image editing using `previous_interaction_id` and control `aspect_ratio` (`1:1`, `16:9`, `9:16`) and `image_size` (`1K`, `2K`, `4K`, `8K`).
+
+## Instructions
+1. Implement `build_edit_request(edit_instruction, previous_interaction_id, image_size="2K")` in `workshop/01_starter/image_studio.py` (`TODO [Lab 02]`).
+2. Compare your implementation with `workshop/02_final/image_studio.py`.
+3. Contrast `client.interactions.create` (required for transparent backgrounds and layer decomposition) with `client.models.generate_content(..., ImageConfig(...))`.
+
+## Expected Output
+- Iterative edits preserve scene composition while applying targeted lighting or style updates.
+
+## Bonus Challenge (Fast Finishers)
+- Compare latency and visual detail between `1K` and `4K` resolution tiers.
+""")
+                with open(labs_dir / "03_lab_end_to_end_pipeline.md", "w", encoding="utf-8") as f:
+                    f.write("""# Lab 03: Layer Decomposition & Automated Verification
+
+## Objective
+Split a generated scene into pixel-registered RGBA layers (`Layer 0` clean inpainted background + transparent foreground layers) using `thinking_level="high"`, and run `verify_workshop.py`.
+
+## Instructions
+1. Run the reference solution check and main pipeline:
+   ```bash
+   python3 workshop/02_final/image_studio.py --check
+   python3 workshop/02_final/main.py
+   ```
+2. Remember that each decomposed layer is billed as an individual output image, so keep workshop runs at `2K` and 3-4 layers.
+3. Note that all generated images automatically embed invisible SynthID watermarks and C2PA Content Credentials.
+4. Run the automated workshop integrity verifier:
+   ```bash
+   python3 scripts/verify_workshop.py .
+   ```
+
+## Expected Output
+- `[Nano Banana 3 Image Studio Verified]` and `All Workshop Harness Integrity Tests PASSED!`.
+
+## Bonus Challenge (Fast Finishers)
+- Switch `GEMINI_IMAGE_MODEL=gemini-nano-banana-2.1` or `gemini-3.1-flash-lite-image` to benchmark Flash-tier speed vs Nano Banana 3 precision.
 """)
         else:
             if final_lang == "ko":

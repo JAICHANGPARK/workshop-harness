@@ -173,6 +173,8 @@ def export_to_colab(target_dir: str, output_dir: str = None, repo_name: str = No
     solution_agent_file = target / "workshop" / "02_final" / "agent.py"
     starter_mcp_file = target / "workshop" / "01_starter" / "mcp_server.py"
     solution_mcp_file = target / "workshop" / "02_final" / "mcp_server.py"
+    starter_image_file = target / "workshop" / "01_starter" / "image_studio.py"
+    solution_image_file = target / "workshop" / "02_final" / "image_studio.py"
 
     starter_code = starter_code_file.read_text(encoding="utf-8") if starter_code_file.exists() else "# Starter code placeholder\nprint('Starting workshop...')"
     solution_code = solution_code_file.read_text(encoding="utf-8") if solution_code_file.exists() else "# Solution code placeholder\nprint('Completed workshop!')"
@@ -180,6 +182,8 @@ def export_to_colab(target_dir: str, output_dir: str = None, repo_name: str = No
     solution_agent_code = solution_agent_file.read_text(encoding="utf-8") if solution_agent_file.exists() else None
     starter_mcp_code = starter_mcp_file.read_text(encoding="utf-8") if starter_mcp_file.exists() else None
     solution_mcp_code = solution_mcp_file.read_text(encoding="utf-8") if solution_mcp_file.exists() else None
+    starter_image_code = starter_image_file.read_text(encoding="utf-8") if starter_image_file.exists() else None
+    solution_image_code = solution_image_file.read_text(encoding="utf-8") if solution_image_file.exists() else None
 
     stack_set = {s.strip().lower() for s in stack}
     is_non_python_native = any(
@@ -231,6 +235,8 @@ def export_to_colab(target_dir: str, output_dir: str = None, repo_name: str = No
             pip_list.append("litellm")
     if has_mcp:
         pip_list.append("mcp[cli]")
+    if solution_image_code is not None or ("image-gen" in stack_set) or ("pillow" in pyproject_text):
+        pip_list.append("pillow")
     pip_list.extend(["pydantic", "requests"])
     # Deduplicate while preserving order
     pip_list = list(dict.fromkeys(pip_list))
@@ -326,6 +332,8 @@ for _key_name in {secret_keys_repr}:
         elif idx == 1:
             if starter_mcp_code and not starter_agent_code:
                 starter_cells.append(create_notebook_cell("code", starter_mcp_code))
+            elif starter_image_code and not starter_agent_code:
+                starter_cells.append(create_notebook_cell("code", starter_image_code))
             else:
                 starter_cells.append(create_notebook_cell("code", starter_code))
         elif idx == 2:
@@ -333,6 +341,16 @@ for _key_name in {secret_keys_repr}:
                 starter_cells.append(create_notebook_cell("code", starter_agent_code))
             elif starter_mcp_code:
                 starter_cells.append(create_notebook_cell("code", starter_code))
+            elif starter_image_code:
+                starter_cells.append(
+                    create_notebook_cell(
+                        "code",
+                        "# Lab 02: Inspect transparent RGBA & multi-turn image editing payload\n"
+                        "import json\n"
+                        f"req_t = build_transparent_request({topic!r}, aspect_ratio='1:1', image_size='2K')\n"
+                        "print(json.dumps(req_t, indent=2, ensure_ascii=False))\n",
+                    )
+                )
             else:
                 starter_cells.append(
                     create_notebook_cell(
@@ -347,6 +365,15 @@ for _key_name in {secret_keys_repr}:
         else:
             if starter_mcp_code and starter_agent_code:
                 starter_cells.append(create_notebook_cell("code", starter_mcp_code))
+            elif starter_image_code and not starter_agent_code:
+                starter_cells.append(
+                    create_notebook_cell(
+                        "code",
+                        "# Lab 03: Run offline/live Nano Banana 3 image generation\n"
+                        f"generated_files = generate_and_save({topic!r}, out_dir='output_images')\n"
+                        "print('Generated:', generated_files)\n",
+                    )
+                )
             else:
                 starter_cells.append(create_notebook_cell("code", "main()\n"))
 
@@ -375,6 +402,8 @@ for _key_name in {secret_keys_repr}:
         elif idx == 1:
             if solution_mcp_code and not solution_agent_code:
                 solution_cells.append(create_notebook_cell("code", solution_mcp_code))
+            elif solution_image_code and not solution_agent_code:
+                solution_cells.append(create_notebook_cell("code", solution_image_code))
             else:
                 solution_cells.append(create_notebook_cell("code", solution_code))
         elif idx == 2:
@@ -382,6 +411,19 @@ for _key_name in {secret_keys_repr}:
                 solution_cells.append(create_notebook_cell("code", solution_agent_code))
             elif solution_mcp_code:
                 solution_cells.append(create_notebook_cell("code", solution_code))
+            elif solution_image_code:
+                solution_cells.append(
+                    create_notebook_cell(
+                        "code",
+                        "# Lab 02 Solution: Multi-turn Editing & Transparent PNG Preview\n"
+                        "import json\n"
+                        f"req_t = build_transparent_request({topic!r}, aspect_ratio='1:1', image_size='2K')\n"
+                        "req_e = build_edit_request('Add warm rim lighting', 'demo-interaction-id', image_size='2K')\n"
+                        "print(json.dumps({'transparent': req_t, 'edit': req_e}, indent=2, ensure_ascii=False))\n"
+                        "files = generate_and_save(mode='transparent', prompt='Brass steampunk compass icon', out_dir='output_images')\n"
+                        "print('Saved:', files)\n",
+                    )
+                )
             else:
                 solution_cells.append(
                     create_notebook_cell(
@@ -414,6 +456,15 @@ for _key_name in {secret_keys_repr}:
                     "main()\n"
                 )
                 solution_cells.append(create_notebook_cell("code", mcp_eval_cell))
+            elif solution_image_code:
+                img_eval_cell = (
+                    "# Lab 03 Solution: Layer Decomposition (thinking_level='high') & Verification\n"
+                    "req_layers = build_layer_decomposition_request('Vintage coastal lighthouse poster', image_size='2K', thinking_level='high')\n"
+                    "assert req_layers['generation_config']['thinking_level'] == 'high'\n"
+                    "layer_files = generate_and_save(mode='layers', prompt='Vintage coastal lighthouse poster', out_dir='output_images')\n"
+                    "print('Decomposed layers:', layer_files)\n"
+                )
+                solution_cells.append(create_notebook_cell("code", img_eval_cell))
             else:
                 solution_cells.append(
                     create_notebook_cell(

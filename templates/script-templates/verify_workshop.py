@@ -212,6 +212,17 @@ def test_code_execution(target_dir: Path):
                 print(f"❌ workshop/{stage}/live_session.py --check: FAILED ({res.stderr.strip()})")
                 passed = False
 
+    # Verify Nano Banana 3 image studio modules if present
+    for stage in ["01_starter", "02_final"]:
+        image_py = target_dir / "workshop" / stage / "image_studio.py"
+        if image_py.exists():
+            res = subprocess.run([sys.executable, str(image_py), "--check"], capture_output=True, text=True)
+            if res.returncode == 0:
+                print(f"✅ workshop/{stage}/image_studio.py --check: PASSED")
+            else:
+                print(f"❌ workshop/{stage}/image_studio.py --check: FAILED ({res.stderr.strip()})")
+                passed = False
+
     # Verify ADK agent.py modules if present
     for stage in ["01_starter", "02_final"]:
         agent_py = target_dir / "workshop" / stage / "agent.py"
