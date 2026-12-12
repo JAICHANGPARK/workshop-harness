@@ -59,6 +59,7 @@ def _resolve_stack_command(stack: list) -> str:
     is_go = any(k in stack_set for k in ["go", "golang"]) and not is_adk
     is_flutter = any(k in stack_set for k in ["flutter", "dart", "genui", "a2ui"])
     is_android = any(k in stack_set for k in ["android", "compose", "jetpack"])
+    has_image = any(k in stack_set for k in ["image-gen", "nano-banana", "image"])
 
     if is_flutter:
         return "cd workshop/01_starter && flutter run -d chrome"
@@ -74,6 +75,8 @@ def _resolve_stack_command(stack: list) -> str:
         return "python3 workshop/01_starter/main.py\n# or: cd workshop/02_final && adk web --port 8000"
     if has_mcp:
         return "python3 workshop/01_starter/mcp_server.py --check && python3 workshop/01_starter/main.py"
+    if has_image:
+        return "python3 workshop/01_starter/image_studio.py --check && python3 workshop/01_starter/main.py"
     return "python3 workshop/01_starter/main.py"
 
 
@@ -109,6 +112,7 @@ def _build_troubleshooting_rows(stack: list, api_key_env: str, local_model: str,
     is_adk = any(k in stack_set for k in ["adk", "agents-cli", "google-adk", "google-agents-cli"])
     has_mcp = any(k in stack_set for k in ["mcp", "fastmcp"])
     has_local = any(k in stack_set for k in ["ollama", "gemma", "embeddinggemma", "lmstudio", "mlx"])
+    has_image = any(k in stack_set for k in ["image-gen", "nano-banana", "image"])
 
     if lang == "ko":
         rows = [
@@ -117,6 +121,9 @@ def _build_troubleshooting_rows(stack: list, api_key_env: str, local_model: str,
         ]
         if is_adk or has_mcp:
             rows.append(("포트 8000 / 8001 충돌", "adk web --port 8080 / mcp_server.py --port 8002"))
+        elif has_image:
+            rows.append(("403 유료 티어 / Quota", "image_studio.py --check 오프라인 폴백 또는 gemini-nano-banana-2.1 전환"))
+            rows.append(("4K/8K 타임아웃 / 과금", "image_size='2K', timeout=300_000 설정 및 레이어 3-4개 제한"))
         elif has_local:
             rows.append(("포트 11434 응답 없음", "ollama serve 실행 후 curl localhost:11434/api/version"))
         else:
@@ -129,6 +136,9 @@ def _build_troubleshooting_rows(stack: list, api_key_env: str, local_model: str,
     ]
     if is_adk or has_mcp:
         rows.append(("Port 8000 / 8001 Busy", "adk web --port 8080 / mcp_server.py --port 8002"))
+    elif has_image:
+        rows.append(("403 Paid-Tier / Quota", "Run image_studio.py --check offline fallback or switch to gemini-nano-banana-2.1"))
+        rows.append(("4K/8K Timeout / Billing", "Keep image_size='2K', timeout=300_000, and 3-4 layers max"))
     elif has_local:
         rows.append(("Port 11434 Unreachable", "Run: ollama serve"))
     else:
@@ -225,22 +235,26 @@ def generate_slides(target_dir: str, output_dir: str = None, export_pdf: bool = 
         ]
 
     # Build timeline items synced with RUNBOOK.md
+    stack_set = {s.strip().lower() for s in (stack or []) if s.strip()}
+    is_adk = any(k in stack_set for k in ["adk", "agents-cli", "google-adk", "google-agents-cli"])
+    has_mcp = any(k in stack_set for k in ["mcp", "fastmcp"])
+    has_image = any(k in stack_set for k in ["image-gen", "nano-banana", "image"]) and not is_adk and not has_mcp
     if is_ko:
         key_labels = {
             "opening": "오프닝 및 개발 환경 점검",
-            "lab1": "Lab 01: 환경 설정 및 클라이언트 동작 확인",
-            "lab2": "Lab 02: Structured Output 및 Tool Calling",
+            "lab1": "Lab 01: Nano Banana 3 v1beta 연결 및 투명 배경 PNG 생성" if has_image else "Lab 01: 환경 설정 및 클라이언트 동작 확인",
+            "lab2": "Lab 02: previous_interaction_id 멀티턴 이미지 편집 및 해상도 제어" if has_image else "Lab 02: Structured Output 및 Tool Calling",
             "break": "휴식 및 중간 환경 복구",
-            "lab3": "Lab 03: End-to-End 파이프라인 및 검증",
+            "lab3": "Lab 03: 레이어 분해(Layer Decomposition) 및 자동 검증" if has_image else "Lab 03: End-to-End 파이프라인 및 검증",
             "qa": "Q&A, 핵심 정리 및 피드백 설문",
         }
     else:
         key_labels = {
             "opening": "Opening & Environment Verification",
-            "lab1": "Lab 01: Environment Setup & Client Smoke Test",
-            "lab2": "Lab 02: Structured Outputs & Tool Integration",
+            "lab1": "Lab 01: Nano Banana 3 v1beta Setup & Transparent PNG" if has_image else "Lab 01: Environment Setup & Client Smoke Test",
+            "lab2": "Lab 02: Multi-Turn Editing (previous_interaction_id) & Resolution Control" if has_image else "Lab 02: Structured Outputs & Tool Integration",
             "break": "Break & Mid-Session Catch-Up",
-            "lab3": "Lab 03: End-to-End Pipeline & Verification",
+            "lab3": "Lab 03: Layer Decomposition & Automated Verification" if has_image else "Lab 03: End-to-End Pipeline & Verification",
             "qa": "Q&A, Wrap-Up & Feedback Survey",
         }
     agenda_items = [

@@ -435,6 +435,11 @@ def parse_natural_prompt(prompt: str) -> dict:
         clean_topic,
     ).strip()
     clean_topic = re.sub(
+        r"(?:에\s*대한\s*)?(?:자료|문서|패키지)$",
+        "",
+        clean_topic,
+    ).strip()
+    clean_topic = re.sub(
         r"(?:を)?(?:すぐ|今すぐ)?(?:作って(?:ください)?|作成して(?:ください)?|生成して(?:ください)?)[。！!]*$",
         "",
         clean_topic,

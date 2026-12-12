@@ -973,6 +973,49 @@ class TestWorkshopHarness(unittest.TestCase):
 
         self.assertTrue(harness_cli.test_workshop(str(img_dir)))
 
+        # 3. End-to-end 9-step natural language prompt generation:
+        #    "nano banana 3 생성 워크숍에대한 자료 만들어줘" -> cohesive materials + code across all bundles
+        full_dir = harness_cli.generate_from_prompt(
+            "nano banana 3 생성 워크숍에대한 자료 만들어줘",
+            target_dir=str(self.temp_dir),
+            live_versions=False,
+        )
+        manifest = json.loads((full_dir / "workshop.json").read_text(encoding="utf-8"))
+        self.assertFalse(manifest["topic"].endswith("에대한 자료"))
+        self.assertEqual(manifest["models"]["cloud"], "gemini-nano-banana-3")
+
+        starter_main = (full_dir / "workshop" / "01_starter" / "main.py").read_text(encoding="utf-8")
+        final_main = (full_dir / "workshop" / "02_final" / "main.py").read_text(encoding="utf-8")
+        self.assertIn("image_studio", starter_main)
+        self.assertIn("image_studio", final_main)
+        self.assertNotIn("embed_with_embeddinggemma2", final_main)
+        self.assertNotIn("WorkshopTaskResult", starter_main)
+        self.assertNotIn("WorkshopTaskResult", final_main)
+
+        prompt_pack = (full_dir / "prompt-pack" / "README.md").read_text(encoding="utf-8")
+        self.assertIn("previous_interaction_id", prompt_pack)
+        self.assertIn("transparent", prompt_pack)
+        self.assertNotIn("WorkshopTaskResult", prompt_pack)
+
+        runbook = (full_dir / "RUNBOOK.md").read_text(encoding="utf-8")
+        slides_md = (full_dir / "output" / "slides" / "slides.md").read_text(encoding="utf-8")
+        self.assertIn("레이어 분해", runbook)
+        self.assertIn("레이어 분해", slides_md)
+        self.assertNotIn("Structured Output (JSON 스키마 응답)", runbook)
+
+        faq_md = (full_dir / "docs" / "20-faq.md").read_text(encoding="utf-8")
+        self.assertIn("v1beta", faq_md)
+        self.assertIn("SynthID", faq_md)
+
+        self.assertTrue(list((full_dir / "output" / "pdf").glob("*-prep-guide.pdf")))
+        self.assertTrue(list((full_dir / "output" / "pdf").glob("*-facilitator-kit.pdf")))
+        self.assertTrue((full_dir / "output" / "slides" / "slides.pptx").exists())
+        self.assertTrue((full_dir / "output" / "slides" / "index.html").exists())
+        self.assertTrue((full_dir / "output" / "colab" / "workshop_starter.ipynb").exists())
+        self.assertTrue((full_dir / "output" / "open-codelabs" / "codelab.yaml").exists())
+        self.assertTrue(harness_cli.doctor_workshop(str(full_dir)))
+        self.assertTrue(harness_cli.test_workshop(str(full_dir)))
+
 
 if __name__ == "__main__":
     unittest.main()

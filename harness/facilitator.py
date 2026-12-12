@@ -48,6 +48,7 @@ def get_stack_commands(
     is_go = any(k in stack_set for k in ["go", "golang"]) and not is_adk
     is_flutter = any(k in stack_set for k in ["flutter", "dart", "genui", "a2ui"])
     is_android = any(k in stack_set for k in ["android", "compose", "jetpack"])
+    has_image = any(k in stack_set for k in ["image-gen", "nano-banana", "image"])
 
     if is_flutter:
         starter_cmd = "cd workshop/01_starter && flutter pub get && flutter run -d chrome"
@@ -84,6 +85,11 @@ def get_stack_commands(
         final_cmd = "python3 workshop/02_final/mcp_server.py --check && python3 workshop/02_final/main.py"
         checkpoint_cmd = "python3 workshop/02_final/mcp_server.py --transport streamable-http --port 8001"
         extra_cmds = ["python3 workshop/02_final/mcp_server.py --transport streamable-http --port 8001"]
+    elif has_image:
+        starter_cmd = "python3 workshop/01_starter/image_studio.py --check && python3 workshop/01_starter/main.py"
+        final_cmd = "python3 workshop/02_final/image_studio.py --check && python3 workshop/02_final/main.py"
+        checkpoint_cmd = "python3 workshop/02_final/image_studio.py --mode transparent --image-size 2K"
+        extra_cmds = ["python3 workshop/02_final/image_studio.py --mode layers --image-size 2K"]
     else:
         starter_cmd = "python3 workshop/01_starter/main.py"
         final_cmd = "python3 workshop/02_final/main.py"
@@ -122,6 +128,9 @@ def render_runbook(
     """Render facilitator & TA RUNBOOK.md with dynamic timeline, pre-stage checklist, and rate-limit plan."""
     blocks = build_session_timeline(duration_minutes)
     stack_list = [s.strip().lower() for s in (stack_str or "").split(",") if s.strip()]
+    is_adk = any(k in stack_list for k in ["adk", "agents-cli", "google-adk", "google-agents-cli"])
+    has_mcp = any(k in stack_list for k in ["mcp", "fastmcp"])
+    has_image = any(k in stack_list for k in ["image-gen", "nano-banana", "image"]) and not is_adk and not has_mcp
     cmds = get_stack_commands(stack_list, primary_api_key_env, default_cloud_model, default_local_model)
     resolved_event = event_name or "Hands-on AI Workshop"
     resolved_facilitator = facilitator or ("리드 진행자" if lang == "ko" else "Workshop Lead Facilitator")
@@ -142,28 +151,49 @@ def render_runbook(
                     f"- **TA**: 환경 체크 에러가 난 참가자를 1:1로 지원하고, 저사양/사내 보안 노트북 참가자는 Google Colab(`output/colab/workshop_starter.ipynb`) 또는 GitHub Codespaces(`.devcontainer/`)로 즉시 안내합니다."
                 )
             elif b["key"] == "lab1":
-                timeline_lines.append(
-                    f"### {r}: Lab 01 - 환경 설정 및 클라이언트 동작 확인 ({b['minutes']}분)\n"
-                    f"- **Facilitator**: `workshop/01_starter` 구조를 설명하고 `TODO: [Lab 01]` 연결 코드를 라이브로 작성합니다.\n"
-                    f"- **TA**: `.env` 파일의 `{primary_api_key_env}` 입력 또는 로컬 Ollama(`ollama serve`, 포트 `11434`) 실행을 돕습니다."
-                )
+                if has_image:
+                    timeline_lines.append(
+                        f"### {r}: Lab 01 - Nano Banana 3 `v1beta` 연결 및 투명 배경 PNG 생성 ({b['minutes']}분)\n"
+                        f"- **Facilitator**: `workshop/01_starter/image_studio.py` 구조를 설명하고 `background=\"transparent\"` RGBA PNG 요청을 라이브로 시연합니다.\n"
+                        f"- **TA**: `.env`의 `{primary_api_key_env}`(유료 티어 권장) 또는 `image_studio.py --check` 오프라인 모드를 확인합니다."
+                    )
+                else:
+                    timeline_lines.append(
+                        f"### {r}: Lab 01 - 환경 설정 및 클라이언트 동작 확인 ({b['minutes']}분)\n"
+                        f"- **Facilitator**: `workshop/01_starter` 구조를 설명하고 `TODO: [Lab 01]` 연결 코드를 라이브로 작성합니다.\n"
+                        f"- **TA**: `.env` 파일의 `{primary_api_key_env}` 입력 또는 로컬 Ollama(`ollama serve`, 포트 `11434`) 실행을 돕습니다."
+                    )
             elif b["key"] == "lab2":
-                timeline_lines.append(
-                    f"### {r}: Lab 02 - Structured Output (JSON 스키마 응답) 및 Tool Calling ({b['minutes']}분)\n"
-                    f"- **Facilitator**: `prompt-pack/README.md`의 JSON 스키마 정의와 툴 콜링·서브 에이전트 라우팅을 시연합니다.\n"
-                    f"- **TA**: 스키마 검증 에러, 429 Rate Limit, 포트 충돌을 빠르게 해결합니다. Lab 01에서 막힌 참가자는 `workshop/02_final` 체크포인트로 합류시킵니다."
-                )
+                if has_image:
+                    timeline_lines.append(
+                        f"### {r}: Lab 02 - `previous_interaction_id` 멀티턴 이미지 편집 및 해상도 제어 ({b['minutes']}분)\n"
+                        f"- **Facilitator**: `prompt-pack/README.md` 체인을 따라 `previous_interaction_id` 기반 편집과 `aspect_ratio` / `1K-8K` 해상도 제어를 시연합니다.\n"
+                        f"- **TA**: `403` 유료 티어 이슈 시 `--check` 또는 `gemini-nano-banana-2.1` 전환을 안내하고, 지연 참가자는 `workshop/02_final`로 합류시킵니다."
+                    )
+                else:
+                    timeline_lines.append(
+                        f"### {r}: Lab 02 - Structured Output (JSON 스키마 응답) 및 Tool Calling ({b['minutes']}분)\n"
+                        f"- **Facilitator**: `prompt-pack/README.md`의 JSON 스키마 정의와 툴 콜링·서브 에이전트 라우팅을 시연합니다.\n"
+                        f"- **TA**: 스키마 검증 에러, 429 Rate Limit, 포트 충돌을 빠르게 해결합니다. Lab 01에서 막힌 참가자는 `workshop/02_final` 체크포인트로 합류시킵니다."
+                    )
             elif b["key"] == "break":
                 timeline_lines.append(
                     f"### {r}: 휴식 및 중간 환경 점검 ({b['minutes']}분)\n"
                     f"- **Facilitator / TA**: 진행이 늦어진 참가자의 환경을 복구하고 Lab 03 실행 준비를 확인합니다."
                 )
             elif b["key"] == "lab3":
-                timeline_lines.append(
-                    f"### {r}: Lab 03 - End-to-End 파이프라인 실행 및 검증 ({b['minutes']}분)\n"
-                    f"- **Facilitator**: `workshop/02_final` 정답 코드를 함께 리뷰하고 `python3 scripts/verify_workshop.py .` 검증을 실행합니다.\n"
-                    f"- **TA**: 참가자별 최종 실행 결과를 확인하고 챌린지 과제를 안내합니다."
-                )
+                if has_image:
+                    timeline_lines.append(
+                        f"### {r}: Lab 03 - 레이어 분해(Layer Decomposition) 및 자동 검증 ({b['minutes']}분)\n"
+                        f"- **Facilitator**: `thinking_level=\"high\"`로 배경/전경 RGBA 레이어를 분리하고 SynthID·C2PA 및 `python3 scripts/verify_workshop.py .`를 실행합니다.\n"
+                        f"- **TA**: 레이어 수(3-4개)와 `2K` 해상도 권장 기준을 안내하고 최종 실행 결과를 확인합니다."
+                    )
+                else:
+                    timeline_lines.append(
+                        f"### {r}: Lab 03 - End-to-End 파이프라인 실행 및 검증 ({b['minutes']}분)\n"
+                        f"- **Facilitator**: `workshop/02_final` 정답 코드를 함께 리뷰하고 `python3 scripts/verify_workshop.py .` 검증을 실행합니다.\n"
+                        f"- **TA**: 참가자별 최종 실행 결과를 확인하고 챌린지 과제를 안내합니다."
+                    )
             elif b["key"] == "qa":
                 timeline_lines.append(
                     f"### {r}: Q&A, 핵심 정리 및 설문 ({b['minutes']}분)\n"
@@ -207,8 +237,8 @@ def render_runbook(
 | 현장 상황 | 원인 | 즉시 대응 방법 |
 | :--- | :--- | :--- |
 | **HTTP 429 (Rate Limit)** | 행사장 공용 와이파이 동일 공인 IP 동시 호출 또는 무료 티어 RPM 초과 | 호출 간격(1-2초) 안내, 경량 모델(`gemini-4-hydrogen` / `gemini-3.8-flash`) 또는 로컬 Ollama(`{default_local_model}`)로 즉시 전환 |
-| **HTTP 403 / Quota Exceeded** | 유료 모델(`{default_cloud_model}`, `{default_flagship_model}`) 사용 시 결제 수단(Billing) 미등록 | 사전 배포한 크레딧 쿠폰 적용 또는 무료 티어 지원 모델/로컬 모델로 전환 |
-| **1인당 예상 API 비용** | 60-120분 실습 기준 평균 20-40회 요청 | 1인당 약 USD 0.05 - 0.30 수준 (50명 기준 총 USD 15 이내, 캐싱/경량 모델 병행 시 더 절감) |
+| **HTTP 403 / Quota Exceeded** | 유료 모델(`{default_cloud_model}`, `{default_flagship_model}`) 사용 시 결제 수단(Billing) 미등록 | {"`image_studio.py --check` 오프라인 폴백 또는 `gemini-nano-banana-2.1` / `gemini-3.1-flash-lite-image` 전환" if has_image else "사전 배포한 크레딧 쿠폰 적용 또는 무료 티어 지원 모델/로컬 모델로 전환"} |
+| **1인당 예상 API 비용** | {"레이어 분해 시 레이어별 개별 이미지 과금" if has_image else "60-120분 실습 기준 평균 20-40회 요청"} | {"`image_size=\"2K\"`, `timeout=300_000` 고정 및 레이어 3-4개 이하로 제한" if has_image else "1인당 약 USD 0.05 - 0.30 수준 (50명 기준 총 USD 15 이내, 캐싱/경량 모델 병행 시 더 절감)"} |
 
 ---
 
@@ -229,28 +259,49 @@ def render_runbook(
                 f"- **TA**: Help attendees with setup errors; route low-RAM or locked-down corporate laptops to Google Colab (`output/colab/workshop_starter.ipynb`) or GitHub Codespaces (`.devcontainer/`)."
             )
         elif b["key"] == "lab1":
-            timeline_lines.append(
-                f"### {r}: Lab 01 - Environment Setup & Client Smoke Test ({b['minutes']} min)\n"
-                f"- **Facilitator**: Explain `workshop/01_starter` layout and live-code `TODO: [Lab 01]`.\n"
-                f"- **TA**: Assist with `{primary_api_key_env}` in `.env` or local Ollama server (`ollama serve` on port `11434`)."
-            )
+            if has_image:
+                timeline_lines.append(
+                    f"### {r}: Lab 01 - Nano Banana 3 `v1beta` Setup & Transparent PNG ({b['minutes']} min)\n"
+                    f"- **Facilitator**: Walk through `workshop/01_starter/image_studio.py` and demo `background=\"transparent\"` RGBA PNG generation.\n"
+                    f"- **TA**: Verify `{primary_api_key_env}` in `.env` (paid tier recommended) or run `image_studio.py --check` offline fallback."
+                )
+            else:
+                timeline_lines.append(
+                    f"### {r}: Lab 01 - Environment Setup & Client Smoke Test ({b['minutes']} min)\n"
+                    f"- **Facilitator**: Explain `workshop/01_starter` layout and live-code `TODO: [Lab 01]`.\n"
+                    f"- **TA**: Assist with `{primary_api_key_env}` in `.env` or local Ollama server (`ollama serve` on port `11434`)."
+                )
         elif b["key"] == "lab2":
-            timeline_lines.append(
-                f"### {r}: Lab 02 - Structured Outputs, Tool Calling & Agent Routing ({b['minutes']} min)\n"
-                f"- **Facilitator**: Demo typed Output Schema (`prompt-pack/README.md`) and tool/sub-agent integration.\n"
-                f"- **TA**: Resolve schema errors, HTTP 429 rate limits, or port collisions; jump blocked attendees to `workshop/02_final`."
-            )
+            if has_image:
+                timeline_lines.append(
+                    f"### {r}: Lab 02 - Multi-Turn Editing (`previous_interaction_id`) & Resolution Control ({b['minutes']} min)\n"
+                    f"- **Facilitator**: Demo `previous_interaction_id` editing chains from `prompt-pack/README.md` with `aspect_ratio` and `1K-8K` sizing.\n"
+                    f"- **TA**: Route `403` quota issues to `--check` or `gemini-nano-banana-2.1` and jump blocked attendees to `workshop/02_final`."
+                )
+            else:
+                timeline_lines.append(
+                    f"### {r}: Lab 02 - Structured Outputs, Tool Calling & Agent Routing ({b['minutes']} min)\n"
+                    f"- **Facilitator**: Demo typed Output Schema (`prompt-pack/README.md`) and tool/sub-agent integration.\n"
+                    f"- **TA**: Resolve schema errors, HTTP 429 rate limits, or port collisions; jump blocked attendees to `workshop/02_final`."
+                )
         elif b["key"] == "break":
             timeline_lines.append(
                 f"### {r}: Break & Mid-Session Catch-Up ({b['minutes']} min)\n"
                 f"- **Facilitator / TA**: Unblock lagging attendees and confirm everyone is ready for Lab 03."
             )
         elif b["key"] == "lab3":
-            timeline_lines.append(
-                f"### {r}: Lab 03 - End-to-End Pipeline & Verification ({b['minutes']} min)\n"
-                f"- **Facilitator**: Walk through `workshop/02_final` and run `python3 scripts/verify_workshop.py .`.\n"
-                f"- **TA**: Confirm completion checkpoints and guide fast finishers to challenge tasks."
-            )
+            if has_image:
+                timeline_lines.append(
+                    f"### {r}: Lab 03 - Layer Decomposition (`thinking_level=\"high\"`) & Verification ({b['minutes']} min)\n"
+                    f"- **Facilitator**: Demo pixel-registered RGBA layer splitting, SynthID/C2PA provenance, and `python3 scripts/verify_workshop.py .`.\n"
+                    f"- **TA**: Enforce `2K` and 3-4 layer cost guardrails and verify completion checkpoints."
+                )
+            else:
+                timeline_lines.append(
+                    f"### {r}: Lab 03 - End-to-End Pipeline & Verification ({b['minutes']} min)\n"
+                    f"- **Facilitator**: Walk through `workshop/02_final` and run `python3 scripts/verify_workshop.py .`.\n"
+                    f"- **TA**: Confirm completion checkpoints and guide fast finishers to challenge tasks."
+                )
         elif b["key"] == "qa":
             timeline_lines.append(
                 f"### {r}: Q&A, Wrap-Up & Feedback Survey ({b['minutes']} min)\n"
@@ -294,8 +345,8 @@ def render_runbook(
 | Incident | Root Cause | Immediate Mitigation |
 | :--- | :--- | :--- |
 | **HTTP 429 (Rate Limit)** | Shared venue NAT IP burst or free-tier RPM limit | Stagger requests by 1-2s, switch to fast tier (`gemini-4-hydrogen` / `gemini-3.8-flash`) or local Ollama (`{default_local_model}`) |
-| **HTTP 403 / Quota Exceeded** | Paid model (`{default_cloud_model}`, `{default_flagship_model}`) called without billing enabled | Redeem workshop credit coupon or switch to free-tier / local fallback model |
-| **Estimated Cost per Attendee** | 20-40 requests across a 60-120 min session | ~USD 0.05 - 0.30 per attendee (~USD 15 total for 50 attendees) |
+| **HTTP 403 / Quota Exceeded** | Paid model (`{default_cloud_model}`, `{default_flagship_model}`) called without billing enabled | {"Run `image_studio.py --check` offline fallback or switch to `gemini-nano-banana-2.1` / `gemini-3.1-flash-lite-image`" if has_image else "Redeem workshop credit coupon or switch to free-tier / local fallback model"} |
+| **Estimated Cost per Attendee** | {"Each decomposed layer bills as 1 output image" if has_image else "20-40 requests across a 60-120 min session"} | {"Keep workshop runs at `image_size=\"2K\"`, `timeout=300_000`, and 3-4 layers max" if has_image else "~USD 0.05 - 0.30 per attendee (~USD 15 total for 50 attendees)"} |
 
 ---
 
@@ -317,6 +368,7 @@ def _build_ta_playbook_rows(stack: list, default_local_model: str, lang: str) ->
     is_go = any(k in stack_set for k in ["go", "golang"]) and not is_adk
     is_flutter = any(k in stack_set for k in ["flutter", "dart", "genui", "a2ui"])
     is_android = any(k in stack_set for k in ["android", "compose", "jetpack"])
+    has_image = any(k in stack_set for k in ["image-gen", "nano-banana", "image"])
 
     if lang == "ko":
         rows = [
@@ -333,6 +385,11 @@ def _build_ta_playbook_rows(stack: list, default_local_model: str, lang: str) ->
             rows.append("| `MCP connection refused` / `google-adk[mcp]` 누락 | MCP 서버 미기동 또는 `[mcp]` extra 미설치 | 터미널 1에서 `python3 workshop/02_final/mcp_server.py --port 8001` 실행, `uv add \"google-adk[mcp]\"` 설치 |")
         if has_local:
             rows.append("| `CUDA OOM` / 노트북 프리징 | 8GB RAM에서 대형 로컬 모델 실행 | `ollama pull gemma4:e2b` 경량 태그 전환 또는 Colab/클라우드 API 사용 |")
+        if has_image:
+            rows.extend([
+                "| `403` 유료 티어 / `v1beta` 차단 | 결제 미등록 키로 투명 배경·레이어 분해 호출 | `image_studio.py --check` 오프라인 폴백 또는 `gemini-nano-banana-2.1` 전환 |",
+                "| `4K`/`8K` 타임아웃 / 레이어 과금 | 고해상도 지연 또는 레이어별 개별 과금 | `image_size=\"2K\"`, `timeout=300_000` 설정 및 레이어 3-4개 이하 유지 |",
+            ])
         if is_ts:
             rows.append("| `ERR_MODULE_NOT_FOUND` / `tsx` 누락 | `npm install` 미실행 또는 Node < 20 | `cd workshop/01_starter && npm install`, Node 20+ 확인 |")
         if is_go:
@@ -362,6 +419,11 @@ def _build_ta_playbook_rows(stack: list, default_local_model: str, lang: str) ->
         rows.append("| `MCP connection refused` / missing `google-adk[mcp]` | MCP server stopped or `[mcp]` extra missing | Start `python3 workshop/02_final/mcp_server.py --port 8001` in terminal 1 and install `uv add \"google-adk[mcp]\"` |")
     if has_local:
         rows.append("| `CUDA OOM` / laptop freeze | Large local model on 8GB RAM | Switch to `ollama pull gemma4:e2b` or cloud API / Colab |")
+    if has_image:
+        rows.extend([
+            "| `403` Paid-tier / `v1beta` error | Unbilled key calling transparent PNG or layer split | Run `image_studio.py --check` offline fallback or switch to `gemini-nano-banana-2.1` |",
+            "| `4K`/`8K` timeout / Layer billing | High-res latency or per-layer billing | Keep `image_size=\"2K\"`, `timeout=300_000`, and 3-4 layers max |",
+        ])
     if is_ts:
         rows.append("| `ERR_MODULE_NOT_FOUND` / missing `tsx` | `npm install` skipped or Node < 20 | Run `cd workshop/01_starter && npm install` on Node 20+ |")
     if is_go:

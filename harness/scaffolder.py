@@ -54,11 +54,21 @@ def init_workshop(
         elif inferred["model"] != MODEL_REGISTRY["google-gemini"]["default_workhorse"]:
             model_name = inferred["model"]
     elif not any(k in stack for k in ["mcp", "fastmcp", "gemini-live", "image-gen", "nano-banana", "image"]):
-        inferred_extra = parse_natural_prompt(topic)["stack"].split(",")
+        inferred_extra_res = parse_natural_prompt(topic)
+        inferred_extra = inferred_extra_res["stack"].split(",")
         for extra_cap in ["mcp", "gemini-live", "image-gen"]:
             if extra_cap in inferred_extra and extra_cap not in stack:
                 stack.append(extra_cap)
                 stack_str = ",".join(stack)
+        if model_name is None and inferred_extra_res["model"] in {
+            "gemini-nano-banana-3",
+            "gemini-nano-banana-2.1",
+            "gemini-3.1-flash-lite-image",
+            "gemini-3-pro-image",
+            "gemini-4-live",
+            "gemini-4-live-translate",
+        }:
+            model_name = inferred_extra_res["model"]
 
     prov_cfg = _resolve_provider_config(stack, model_name)
     primary_provider = prov_cfg["primary_provider"]
@@ -335,7 +345,56 @@ package = false
         )
 
     if final_lang == "ko":
-        ko_setup_guide = f"""# 사전 개발 환경 및 API 키 세팅 가이드
+        if has_image_stack and not has_adk_stack and not has_mcp_stack and not has_live_stack:
+            ko_setup_guide = f"""# 사전 개발 환경 및 API 키 세팅 가이드 (Nano Banana 3)
+
+행사장 와이파이 혼잡으로 패키지 설치가 지연되는 일을 막기 위해 **세션 시작 전에 아래 환경 세팅을 미리 마쳐 주세요.**
+
+---
+
+## 1. 필수 도구 및 SDK 설치 (Python 3.10+, `uv`, `google-genai >= {py_v["google-genai"]}`, `pillow`)
+
+이번 실습은 **`uv`** 패키지 매니저와 통합 Google GenAI SDK(`google-genai >= {py_v["google-genai"]}`), Pillow(`pillow >= {py_v["pillow"]}`)를 기준으로 진행합니다.
+
+### macOS / Linux
+```bash
+curl -LsSf https://astral.sh/uv/install.sh | sh
+uv sync
+```
+
+### Windows (PowerShell)
+```powershell
+powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
+uv sync
+```
+
+---
+
+## 2. 클라우드 API 키 설정 (`{primary_api_key_env}`)
+
+루트 디렉터리의 `.env.sample`을 `.env`로 복사한 뒤 발급받은 API 키를 입력합니다.
+- **절대 주의**: `.env` 파일은 `.gitignore`에 등록되어 있으므로 GitHub에 커밋하지 마세요.
+- **참고 (유료 티어 및 오프라인 폴백)**: `{default_cloud_model}`의 `v1beta` 투명 배경 PNG 및 레이어 분해(Layer Decomposition)는 유료 티어 `GEMINI_API_KEY`가 필요합니다. 키가 없거나 결제 설정 전이라도 `--check` 오프라인 모드로 전체 실습 코드를 검증할 수 있습니다.
+
+```bash
+cp .env.sample .env
+```
+
+- **Google Gemini (`GEMINI_API_KEY`)**: [Google AI Studio](https://aistudio.google.com/app/apikey) (기본 이미지 모델: `{default_cloud_model}`, 폴백: `gemini-nano-banana-2.1` / `gemini-3.1-flash-lite-image`)
+
+---
+
+## 3. 환경 세팅 및 이미지 스튜디오 동작 확인
+
+아래 두 명령을 실행해 `[PASS]` 및 `[Nano Banana 3 Starter Check OK]`가 출력되면 모든 준비가 끝난 상태입니다.
+
+```bash
+./scripts/check_env.sh
+python3 workshop/01_starter/image_studio.py --check
+```
+"""
+        else:
+            ko_setup_guide = f"""# 사전 개발 환경 및 API 키 세팅 가이드
 
 행사장 와이파이 혼잡으로 패키지 설치나 모델 다운로드가 지연되는 일을 막기 위해 **세션 시작 전에 아래 환경 세팅을 미리 마쳐 주세요.**
 
@@ -457,8 +516,76 @@ ollama pull {default_local_embedding_model}
             encoding="utf-8",
         )
 
-        (project_dir / "docs" / "20-faq.md").write_text(
-            f"""# 자주 묻는 질문 및 현장 트러블슈팅 (FAQ)
+        if has_image_stack and not has_adk_stack and not has_mcp_stack and not has_live_stack:
+            (project_dir / "docs" / "20-faq.md").write_text(
+                f"""# 자주 묻는 질문 및 현장 트러블슈팅 (Nano Banana 3 FAQ)
+
+## Q1. `403 Permission Denied` 또는 유료 티어(`Quota Exceeded`) 에러가 발생합니다.
+- **원인**: `{default_cloud_model}`의 Interactions API `v1beta` 기능(투명 배경 PNG, 레이어 분해, 4K/8K 업스케일)은 유료 티어 `GEMINI_API_KEY`가 필요합니다.
+- **해결**: `python3 workshop/01_starter/image_studio.py --check` 또는 키 미설정 상태의 오프라인 폴백 샘플 PNG 모드로 바로 실습을 이어가세요. Flash 티어(`gemini-nano-banana-2.1` 또는 `gemini-3.1-flash-lite-image`)로 전환해도 됩니다.
+
+## Q2. `4K` / `8K` 고해상도 이미지 생성 중 타임아웃이 발생합니다.
+- **원인**: 기본 HTTP 타임아웃이 짧거나 행사장 와이파이 지연이 겹칠 때 발생합니다.
+- **해결**: `genai.Client(http_options={{"api_version": "v1beta", "timeout": 300_000}})`을 설정하고, 워크숍 실습 중에는 `image_size="1K"` 또는 `"2K"`를 기본값으로 사용하세요.
+
+## Q3. 레이어 분해(Layer Decomposition) 호출 시 비용은 어떻게 계산되나요?
+- **원인**: 레이어 분해는 분리된 각 레이어(`Layer 0` 배경 + `Layer 1+` 전경 요소)를 개별 출력 이미지로 과금합니다.
+- **해결**: 워크숍에서는 `2K` 해상도와 최대 3-4개 레이어로 요청을 제한해 비용과 대기 시간을 최적화하세요.
+
+## Q4. 생성된 이미지에 워터마크나 출처 정보가 들어가나요?
+- **안내**: Nano Banana 3로 생성된 모든 이미지에는 보이지 않는 **SynthID** 디지털 워터마크와 **C2PA Content Credentials** 메타데이터가 자동으로 포함됩니다.
+""",
+                encoding="utf-8",
+            )
+            (project_dir / "prompt-pack" / "README.md").write_text(
+                f"""# Nano Banana 3 이미지 프롬프트 팩 (Interactions API v1beta)
+
+실습 중 바로 복사해 사용할 수 있는 **Nano Banana 3 (`{default_cloud_model}`)** 전용 프롬프트 템플릿과 API 치트시트입니다.
+
+---
+
+## 1. Lab 01: 투명 배경 RGBA PNG 에셋 프롬프트 (`background="transparent"`)
+
+```text
+A brass steampunk compass game icon with crisp silhouette edges, centered studio lighting, clean alpha cutout.
+```
+
+- 권장 설정: `aspect_ratio="1:1"`, `image_size="2K"`, `background="transparent"`, `mime_type="image/png"`
+
+---
+
+## 2. Lab 02: 멀티턴 대화형 편집 프롬프트 체인 (`previous_interaction_id`)
+
+1. **기본 생성 (Turn 1)**: `"A minimalist ceramic coffee mug on a warm oak desk, soft morning window light."`
+2. **조명·질감 편집 (Turn 2, `previous_interaction_id` 전달)**: `"Keep the exact camera angle and mug silhouette, add a subtle warm rim light on the right edge and matte glaze texture."`
+3. **배지·타이포 추가 (Turn 3, `previous_interaction_id` 전달)**: `"Add a clean embossed 'DEVFEST 2026' badge on the mug front without changing the desk background."`
+
+---
+
+## 3. Lab 03: 레이어 분해 프롬프트 (`thinking_level="high"`)
+
+```text
+Vintage travel poster of a coastal lighthouse at sunset.
+Decompose the scene into separate, pixel-registered full-canvas PNG layers:
+(1) Layer 0 as the clean inpainted background with foreground objects removed,
+(2) Layer 1 as the coastal lighthouse, and
+(3) Layer 2 as foreground cliff foliage with exact canvas coordinates.
+```
+
+---
+
+## 4. API 치트시트 (`interactions.create` vs `generate_content`)
+
+| 용도 | 권장 호출 방식 | 필수 옵션 |
+|---|---|---|
+| **투명 배경 PNG · 멀티턴 편집 · 레이어 분해** | `client.interactions.create(...)` | `http_options={{"api_version": "v1beta", "timeout": 300_000}}` |
+| **표준 텍스트-이미지 생성 (`ImageConfig`)** | `client.models.generate_content(...)` | `GenerateContentConfig(response_modalities=["IMAGE"], image_config=ImageConfig(aspect_ratio="16:9", image_size="2K"))` |
+""",
+                encoding="utf-8",
+            )
+        else:
+            (project_dir / "docs" / "20-faq.md").write_text(
+                f"""# 자주 묻는 질문 및 현장 트러블슈팅 (FAQ)
 
 ## Q1. 로컬 서버 연결 에러(`Connection refused`)가 발생합니다.
 - **원인**: Ollama 서버가 떠 있지 않거나 포트 번호(`11434` vs `1234`)가 다를 때 발생합니다.
@@ -473,12 +600,12 @@ ollama pull {default_local_embedding_model}
 ## Q4. API 호출 한도 초과(`429 Rate Limit`)가 뜹니다.
 - **해결**: 짧은 시간 내 반복 호출을 줄이거나, 로컬 Ollama 폴백 경로로 전환해 실습을 이어갈 수 있습니다.
 """,
-            encoding="utf-8",
-        )
+                encoding="utf-8",
+            )
 
-        if not any(k in stack for k in ["flutter", "dart", "genui", "a2ui"]):
-            (project_dir / "prompt-pack" / "README.md").write_text(
-                f"""# 핸즈온 프롬프트 팩 (System Prompt & JSON Schema)
+            if not any(k in stack for k in ["flutter", "dart", "genui", "a2ui"]):
+                (project_dir / "prompt-pack" / "README.md").write_text(
+                    f"""# 핸즈온 프롬프트 팩 (System Prompt & JSON Schema)
 
 실습 중 바로 복사해 사용할 수 있는 시스템 프롬프트와 Structured Output JSON 스키마 모음입니다.
 
@@ -510,8 +637,119 @@ ollama pull {default_local_embedding_model}
 }}
 ```
 """,
-                encoding="utf-8",
-            )
+                    encoding="utf-8",
+                )
+    elif has_image_stack and not has_adk_stack and not has_mcp_stack and not has_live_stack:
+        en_image_setup = f"""# Preparation & API Key Setup Guide (Nano Banana 3)
+
+To avoid venue WiFi congestion during package installation, **please complete this setup before the session starts.**
+
+---
+
+## 1. Required Tools & SDKs (Python 3.10+, `uv`, `google-genai >= {py_v["google-genai"]}`, `pillow`)
+
+This hands-on workshop uses **`uv`** with the unified Google GenAI SDK (`google-genai >= {py_v["google-genai"]}`) and Pillow (`pillow >= {py_v["pillow"]}`).
+
+### macOS / Linux
+```bash
+curl -LsSf https://astral.sh/uv/install.sh | sh
+uv sync
+```
+
+### Windows (PowerShell)
+```powershell
+powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
+uv sync
+```
+
+---
+
+## 2. Cloud API Key (`{primary_api_key_env}`)
+
+Copy `.env.sample` to `.env` and add your API key (`.env` is gitignored):
+
+```bash
+cp .env.sample .env
+```
+
+- **Google Gemini (`GEMINI_API_KEY`)**: [Google AI Studio](https://aistudio.google.com/app/apikey) (Default image model: `{default_cloud_model}`; fallbacks: `gemini-nano-banana-2.1` / `gemini-3.1-flash-lite-image`)
+- **Paid-Tier & Offline Note**: `v1beta` transparent PNG and Layer Decomposition require a paid-tier `GEMINI_API_KEY`. Without a paid key, `--check` and offline fallback mode still verify the full workshop pipeline.
+
+---
+
+## 3. Verify Setup & Image Studio
+
+```bash
+./scripts/check_env.sh
+python3 workshop/01_starter/image_studio.py --check
+```
+"""
+        (project_dir / "SETUP_GUIDE.md").write_text(en_image_setup, encoding="utf-8")
+        (project_dir / "docs" / "02-prerequisites.md").write_text(en_image_setup, encoding="utf-8")
+        (project_dir / "docs" / "20-faq.md").write_text(
+            f"""# Frequently Asked Questions & Live Troubleshooting (Nano Banana 3 FAQ)
+
+## Q1. I get `403 Permission Denied` or `Quota Exceeded`.
+- **Cause**: `{default_cloud_model}` Interactions API `v1beta` features (native alpha transparency, layer decomposition, 4K/8K) require a paid-tier `GEMINI_API_KEY`.
+- **Fix**: Run `python3 workshop/01_starter/image_studio.py --check` or use the built-in offline sample PNG fallback, or switch to `gemini-nano-banana-2.1` / `gemini-3.1-flash-lite-image`.
+
+## Q2. `4K` / `8K` generation times out on venue WiFi.
+- **Fix**: Configure `genai.Client(http_options={{"api_version": "v1beta", "timeout": 300_000}})` and keep workshop runs at `image_size="1K"` or `"2K"`.
+
+## Q3. How is Layer Decomposition billed?
+- **Note**: Each decomposed layer (`Layer 0` background + `Layer 1+` foreground elements) is billed as an individual output image. Keep workshop runs to `2K` and 3-4 layers.
+
+## Q4. Do generated images include provenance metadata?
+- **Note**: All generated images automatically embed invisible **SynthID** watermarks and **C2PA Content Credentials**.
+""",
+            encoding="utf-8",
+        )
+        (project_dir / "prompt-pack" / "README.md").write_text(
+            f"""# Nano Banana 3 Image Prompt Pack (Interactions API v1beta)
+
+Copy-pasteable prompt templates and API cheatsheet for **Nano Banana 3 (`{default_cloud_model}`)**.
+
+---
+
+## 1. Lab 01: Transparent RGBA PNG Asset Prompt (`background="transparent"`)
+
+```text
+A brass steampunk compass game icon with crisp silhouette edges, centered studio lighting, clean alpha cutout.
+```
+
+- Recommended config: `aspect_ratio="1:1"`, `image_size="2K"`, `background="transparent"`, `mime_type="image/png"`
+
+---
+
+## 2. Lab 02: Multi-Turn Conversational Editing Chain (`previous_interaction_id`)
+
+1. **Base Generation (Turn 1)**: `"A minimalist ceramic coffee mug on a warm oak desk, soft morning window light."`
+2. **Lighting & Material Edit (Turn 2, pass `previous_interaction_id`)**: `"Keep the exact camera angle and mug silhouette, add a subtle warm rim light on the right edge and matte glaze texture."`
+3. **Badge & Typography (Turn 3, pass `previous_interaction_id`)**: `"Add a clean embossed 'DEVFEST 2026' badge on the mug front without changing the desk background."`
+
+---
+
+## 3. Lab 03: Layer Decomposition Prompt (`thinking_level="high"`)
+
+```text
+Vintage travel poster of a coastal lighthouse at sunset.
+Decompose the scene into separate, pixel-registered full-canvas PNG layers:
+(1) Layer 0 as the clean inpainted background with foreground objects removed,
+(2) Layer 1 as the coastal lighthouse, and
+(3) Layer 2 as foreground cliff foliage with exact canvas coordinates.
+```
+
+---
+
+## 4. API Cheatsheet (`interactions.create` vs `generate_content`)
+
+| Use Case | Recommended Method | Required Options |
+|---|---|---|
+| **Transparent PNG, Multi-Turn Edit, Layer Decomposition** | `client.interactions.create(...)` | `http_options={{"api_version": "v1beta", "timeout": 300_000}}` |
+| **Standard Text-to-Image (`ImageConfig`)** | `client.models.generate_content(...)` | `GenerateContentConfig(response_modalities=["IMAGE"], image_config=ImageConfig(aspect_ratio="16:9", image_size="2K"))` |
+""",
+            encoding="utf-8",
+        )
 
     with open(project_dir / "docs" / "18-intel-mac-prep.md", "w", encoding="utf-8") as f:
         if final_lang == "ko":
@@ -3447,15 +3685,91 @@ if __name__ == "__main__":
                 f.write(final_image_py)
 
             if not is_adk and not has_mcp_stack and not has_live_stack:
-                image_final_main = final_main.replace(
-                    '    print("\\nAll Workshop Labs Completed Successfully!")',
-                    '    from image_studio import IMAGE_MODEL, build_transparent_request, build_edit_request, build_layer_decomposition_request\n'
-                    '    t_req = build_transparent_request("Studio icon", aspect_ratio="1:1", image_size="2K")\n'
-                    '    e_req = build_edit_request("Add rim light", "demo-interaction-id")\n'
-                    '    l_req = build_layer_decomposition_request("Coastal lighthouse poster", thinking_level="high")\n'
-                    '    print(f"\\n[Nano Banana 3 Image Studio Verified] model={IMAGE_MODEL} | bg={t_req[\'response_format\'][\'background\']} | edit_key={e_req[\'previous_interaction_id\']} | thinking={l_req[\'generation_config\'][\'thinking_level\']}")\n'
-                    '    print("\\nAll Workshop Labs Completed Successfully!")',
-                )
+                image_starter_main = f'''#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+Starter Entrypoint for {topic}
+Model: {image_model_default} (Google GenAI Interactions API v1beta)
+"""
+
+import json
+import tempfile
+from image_studio import IMAGE_MODEL, build_transparent_request, generate_and_save
+
+
+def main():
+    print("Welcome to the {topic_str_escaped} Workshop! Open workshop/03_labs/README.md to begin.")
+    req = build_transparent_request(
+        "A brass steampunk compass game icon with crisp silhouette edges",
+        aspect_ratio="1:1",
+        image_size="2K",
+    )
+    print(f"[Lab 01 Starter] Model={{IMAGE_MODEL}} Payload={{json.dumps(req, ensure_ascii=False)}}")
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        files = generate_and_save(
+            "A brass steampunk compass game icon with crisp silhouette edges",
+            out_dir=tmp_dir,
+        )
+        print(f"[Lab 01 Starter Output] files={{files}}")
+    print("Next: Implement TODO [Lab 02] & TODO [Lab 03] inside workshop/01_starter/image_studio.py.")
+
+
+if __name__ == "__main__":
+    main()
+'''
+                image_final_main = f'''#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+Final Completed Reference Solution for {topic}
+Model: {image_model_default} (Google GenAI Interactions API v1beta)
+"""
+
+import json
+import tempfile
+from pathlib import Path
+from image_studio import (
+    IMAGE_MODEL,
+    build_edit_request,
+    build_layer_decomposition_request,
+    build_transparent_request,
+    generate_and_save,
+)
+
+
+def main():
+    print("=== Running Final Reference Solution: {topic_str_escaped} ===")
+    t_req = build_transparent_request("Studio compass icon", aspect_ratio="1:1", image_size="2K")
+    e_req = build_edit_request("Add subtle warm rim lighting", "demo-interaction-id", image_size="2K")
+    l_req = build_layer_decomposition_request("Coastal lighthouse poster", image_size="2K", thinking_level="high")
+
+    print("[Lab 01 Transparent Request]", json.dumps(t_req["response_format"], ensure_ascii=False))
+    print("[Lab 02 Edit Request]", json.dumps({{"previous_interaction_id": e_req["previous_interaction_id"]}}, ensure_ascii=False))
+    print("[Lab 03 Layer Request]", json.dumps(l_req["generation_config"], ensure_ascii=False))
+
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        saved = generate_and_save(
+            mode="layers",
+            prompt="Coastal lighthouse poster",
+            image_size="2K",
+            out_dir=tmp_dir,
+        )
+        for p in saved:
+            assert Path(p).read_bytes().startswith(b"\\x89PNG\\r\\n\\x1a\\n")
+
+    print(
+        f"\\n[Nano Banana 3 Image Studio Verified] model={{IMAGE_MODEL}} | "
+        f"bg={{t_req['response_format']['background']}} | "
+        f"edit_key={{e_req['previous_interaction_id']}} | "
+        f"thinking={{l_req['generation_config']['thinking_level']}}"
+    )
+    print("\\nAll Workshop Labs Completed Successfully!")
+
+
+if __name__ == "__main__":
+    main()
+'''
+                with open(project_dir / "workshop" / "01_starter" / "main.py", "w", encoding="utf-8") as f:
+                    f.write(image_starter_main)
                 with open(project_dir / "workshop" / "02_final" / "main.py", "w", encoding="utf-8") as f:
                     f.write(image_final_main)
 
