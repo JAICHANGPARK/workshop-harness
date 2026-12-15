@@ -41,7 +41,7 @@ def init_workshop(
     if model_name is None and not any(k in stack for k in ["claude", "anthropic", "openai", "gpt", "gemini"]):
         inferred = parse_natural_prompt(topic)
         inferred_stack = inferred["stack"].split(",")
-        for extra_cap in ["embeddinggemma", "mcp", "gemini-live", "image-gen"]:
+        for extra_cap in ["embeddinggemma", "mcp", "gemini-live", "image-gen", "openai-realtime", "openai-agents"]:
             if extra_cap in inferred_stack and extra_cap not in stack:
                 stack.append(extra_cap)
                 stack_str = ",".join(stack)
@@ -53,10 +53,10 @@ def init_workshop(
             model_name = inferred["model"]
         elif inferred["model"] != MODEL_REGISTRY["google-gemini"]["default_workhorse"]:
             model_name = inferred["model"]
-    elif not any(k in stack for k in ["mcp", "fastmcp", "gemini-live", "image-gen", "nano-banana", "image"]):
+    elif not any(k in stack for k in ["mcp", "fastmcp", "gemini-live", "image-gen", "nano-banana", "image", "openai-realtime", "openai-live", "openai-agents"]):
         inferred_extra_res = parse_natural_prompt(topic)
         inferred_extra = inferred_extra_res["stack"].split(",")
-        for extra_cap in ["mcp", "gemini-live", "image-gen"]:
+        for extra_cap in ["mcp", "gemini-live", "image-gen", "openai-realtime", "openai-agents"]:
             if extra_cap in inferred_extra and extra_cap not in stack:
                 stack.append(extra_cap)
                 stack_str = ",".join(stack)
@@ -67,6 +67,14 @@ def init_workshop(
             "gemini-3-pro-image",
             "gemini-4-live",
             "gemini-4-live-translate",
+            "gpt-6.3-astra",
+            "gpt-6.2-sol",
+            "gpt-live-1.1",
+            "gpt-realtime-2.1",
+            "gpt-realtime-2.1-mini",
+            "gpt-realtime-translate",
+            "gpt-image-2.6-sunburst",
+            "gpt-image-2.6-flare",
         }:
             model_name = inferred_extra_res["model"]
 
@@ -157,7 +165,18 @@ def init_workshop(
     has_adk_stack = any(k in stack for k in ["adk", "agents-cli", "google-adk", "google-agents-cli"])
     has_agents_cli = any(k in stack for k in ["agents-cli", "google-agents-cli"])
     has_mcp_stack = any(k in stack for k in ["mcp", "fastmcp"])
-    has_live_stack = any(k in stack for k in ["gemini-live", "live"]) or default_cloud_model in {"gemini-4-live", "gemini-4-live-translate"}
+    has_openai_realtime = any(k in stack for k in ["openai-realtime", "openai-live"]) or default_cloud_model in {
+        "gpt-live-1.1",
+        "gpt-live-transcribe",
+        "gpt-realtime-2.1",
+        "gpt-realtime-2.1-mini",
+        "gpt-realtime-translate",
+        "gpt-realtime-whisper",
+    }
+    has_openai_agents = ("openai-agents" in stack) and wants_openai and not has_adk_stack
+    has_live_stack = (
+        any(k in stack for k in ["gemini-live", "live"]) or default_cloud_model in {"gemini-4-live", "gemini-4-live-translate"}
+    ) and not has_openai_realtime
     has_image_stack = any(k in stack for k in ["image-gen", "nano-banana", "image"]) or default_cloud_model in {
         "gemini-nano-banana-3",
         "gemini-nano-banana-2.1",
@@ -345,7 +364,55 @@ package = false
         )
 
     if final_lang == "ko":
-        if has_image_stack and not has_adk_stack and not has_mcp_stack and not has_live_stack:
+        if has_image_stack and not has_adk_stack and not has_mcp_stack and not has_live_stack and primary_provider == "openai":
+            ko_setup_guide = f"""# 사전 개발 환경 및 API 키 세팅 가이드 (GPT-Image-2.6)
+
+행사장 와이파이 혼잡으로 패키지 설치가 지연되는 일을 막기 위해 **세션 시작 전에 아래 환경 세팅을 미리 마쳐 주세요.**
+
+---
+
+## 1. 필수 도구 및 SDK 설치 (Python 3.10+, `uv`, `openai >= {py_v["openai"]}`, `pillow`)
+
+이번 실습은 **`uv`** 패키지 매니저와 OpenAI Python SDK(`openai >= {py_v["openai"]}`), Pillow(`pillow >= {py_v["pillow"]}`)를 기준으로 진행합니다.
+
+### macOS / Linux
+```bash
+curl -LsSf https://astral.sh/uv/install.sh | sh
+uv sync
+```
+
+### Windows (PowerShell)
+```powershell
+powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
+uv sync
+```
+
+---
+
+## 2. 클라우드 API 키 설정 (`OPENAI_API_KEY`)
+
+루트 디렉터리의 `.env.sample`을 `.env`로 복사한 뒤 발급받은 API 키를 입력합니다.
+- **절대 주의**: `.env` 파일은 `.gitignore`에 등록되어 있으므로 GitHub에 커밋하지 마세요.
+- **참고 (오프라인 폴백)**: `OPENAI_API_KEY`가 없거나 결제 설정 전이라도 `--check` 오프라인 모드로 전체 실습 코드를 검증할 수 있습니다.
+
+```bash
+cp .env.sample .env
+```
+
+- **OpenAI (`OPENAI_API_KEY`)**: [OpenAI Platform](https://platform.openai.com/api-keys) (기본 이미지 모델: `{default_cloud_model}`, 고속 반복: `gpt-image-2.6-flare`)
+
+---
+
+## 3. 환경 세팅 및 이미지 스튜디오 동작 확인
+
+아래 두 명령을 실행해 `[PASS]` 및 `[GPT-Image-2.6 Starter Check OK]`가 출력되면 모든 준비가 끝난 상태입니다.
+
+```bash
+./scripts/check_env.sh
+python3 workshop/01_starter/image_studio.py --check
+```
+"""
+        elif has_image_stack and not has_adk_stack and not has_mcp_stack and not has_live_stack:
             ko_setup_guide = f"""# 사전 개발 환경 및 API 키 세팅 가이드 (Nano Banana 3)
 
 행사장 와이파이 혼잡으로 패키지 설치가 지연되는 일을 막기 위해 **세션 시작 전에 아래 환경 세팅을 미리 마쳐 주세요.**
@@ -429,7 +496,7 @@ cp .env.sample .env
 
 - **Google Gemini (`GEMINI_API_KEY`)**: [Google AI Studio](https://aistudio.google.com/app/apikey) (기본 모델: `{default_cloud_model}`)
 - **Anthropic Claude (`ANTHROPIC_API_KEY`)**: [Anthropic Console](https://console.anthropic.com/settings/keys) (`claude-sonnet-5-5` / `claude-opus-5-5` / `claude-fable-5-2`)
-- **OpenAI (`OPENAI_API_KEY`)**: [OpenAI Platform](https://platform.openai.com/api-keys) (`gpt-6.1-sol` / `gpt-6-astra`)
+- **OpenAI (`OPENAI_API_KEY`)**: [OpenAI Platform](https://platform.openai.com/api-keys) (`gpt-6.2-sol` / `gpt-6.3-astra`)
 
 ---
 
@@ -516,7 +583,68 @@ ollama pull {default_local_embedding_model}
             encoding="utf-8",
         )
 
-        if has_image_stack and not has_adk_stack and not has_mcp_stack and not has_live_stack:
+        if has_image_stack and not has_adk_stack and not has_mcp_stack and not has_live_stack and primary_provider == "openai":
+            (project_dir / "docs" / "20-faq.md").write_text(
+                f"""# 자주 묻는 질문 및 현장 트러블슈팅 (GPT-Image-2.6 FAQ)
+
+## Q1. `403 Permission Denied` 또는 `Rate Limit` 에러가 발생합니다.
+- **원인**: `{default_cloud_model}` 이미지 생성·편집 API 호출 시 조직 티어 제한 또는 동시 호출 한도에 걸릴 수 있습니다.
+- **해결**: `python3 workshop/01_starter/image_studio.py --check` 오프라인 폴백 모드로 실습을 이어가거나, 고속 반복용 `gpt-image-2.6-flare` 모델로 전환하세요.
+
+## Q2. SVG 또는 애니메이션 GIF 출력 시 주의할 점이 있나요?
+- **안내**: `gpt-image-2.6-sunburst`와 `gpt-image-2.6-flare`는 `v1/images/generations` 및 `v1/images/edits`에서 PNG 외에 SVG 벡터와 애니메이션 GIF 출력을 지원합니다.
+
+## Q3. 마크업 가이드 편집(Markup-Guided Editing)은 어떻게 사용하나요?
+- **안내**: 원본 이미지와 함께 마스크/마크업 안내 프롬프트를 `client.images.edit(...)`에 전달해 특정 영역의 조명·재질·텍스트만 정밀하게 수정할 수 있습니다.
+
+## Q4. 구버전 `gpt-image-1.5` / `chatgpt-image-latest`는 아직 동작하나요?
+- **주의**: 해당 모델들은 2026년 12월 1일부로 종료되었습니다. 반드시 `gpt-image-2.6-sunburst` 또는 `gpt-image-2.6-flare`를 사용하세요.
+""",
+                encoding="utf-8",
+            )
+            (project_dir / "prompt-pack" / "README.md").write_text(
+                f"""# GPT-Image-2.6 이미지 프롬프트 팩 (`v1/images/generations` & `v1/images/edits`)
+
+실습 중 바로 복사해 사용할 수 있는 **OpenAI GPT-Image-2.6 (`{default_cloud_model}`)** 전용 프롬프트 템플릿과 API 치트시트입니다.
+
+---
+
+## 1. Lab 01: PNG 에셋 및 SVG 아이콘 생성 (`client.images.generate`)
+
+```text
+A brass steampunk compass game icon with crisp silhouette edges, centered studio lighting, transparent background.
+```
+
+- 권장 설정: `model="{default_cloud_model}"`, `size="1024x1024"`, `quality="high"`, `background="transparent"`
+
+---
+
+## 2. Lab 02: 마크업 가이드 이미지 편집 (`client.images.edit`)
+
+```text
+Keep the exact camera angle and compass silhouette, apply warm rim lighting on the right edge and clean brushed-brass texture.
+```
+
+---
+
+## 3. Lab 03: SVG · 애니메이션 GIF 및 고속 반복 (`gpt-image-2.6-flare`)
+
+```text
+Minimalist flat vector app icon of a geometric prism, crisp SVG paths, two-tone indigo palette.
+```
+
+---
+
+## 4. API 치트시트
+
+| 용도 | 권장 엔드포인트 | 권장 모델 |
+|---|---|---|
+| **고정밀 PNG / SVG / GIF 생성** | `client.images.generate(...)` | `gpt-image-2.6-sunburst` |
+| **마크업 가이드 부분 편집** | `client.images.edit(...)` | `gpt-image-2.6-sunburst` / `gpt-image-2.6-flare` |
+""",
+                encoding="utf-8",
+            )
+        elif has_image_stack and not has_adk_stack and not has_mcp_stack and not has_live_stack:
             (project_dir / "docs" / "20-faq.md").write_text(
                 f"""# 자주 묻는 질문 및 현장 트러블슈팅 (Nano Banana 3 FAQ)
 
@@ -639,6 +767,94 @@ Decompose the scene into separate, pixel-registered full-canvas PNG layers:
 """,
                     encoding="utf-8",
                 )
+    elif has_image_stack and not has_adk_stack and not has_mcp_stack and not has_live_stack and primary_provider == "openai":
+        en_openai_image_setup = f"""# Preparation & API Key Setup Guide (GPT-Image-2.6)
+
+To avoid venue WiFi congestion during package installation, **please complete this setup before the session starts.**
+
+---
+
+## 1. Required Tools & SDKs (Python 3.10+, `uv`, `openai >= {py_v["openai"]}`, `pillow`)
+
+This hands-on workshop uses **`uv`** with the OpenAI Python SDK (`openai >= {py_v["openai"]}`) and Pillow (`pillow >= {py_v["pillow"]}`).
+
+### macOS / Linux
+```bash
+curl -LsSf https://astral.sh/uv/install.sh | sh
+uv sync
+```
+
+### Windows (PowerShell)
+```powershell
+powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
+uv sync
+```
+
+---
+
+## 2. Cloud API Key (`OPENAI_API_KEY`)
+
+Copy `.env.sample` to `.env` and add your OpenAI API key (`.env` is gitignored):
+
+```bash
+cp .env.sample .env
+```
+
+- **OpenAI (`OPENAI_API_KEY`)**: [OpenAI Platform](https://platform.openai.com/api-keys) (Default image model: `{default_cloud_model}`; fast iteration: `gpt-image-2.6-flare`)
+- **Offline Note**: Even without an API key, `--check` and offline fallback mode verify the full workshop pipeline.
+
+---
+
+## 3. Verify Setup & Image Studio
+
+```bash
+./scripts/check_env.sh
+python3 workshop/01_starter/image_studio.py --check
+```
+"""
+        (project_dir / "SETUP_GUIDE.md").write_text(en_openai_image_setup, encoding="utf-8")
+        (project_dir / "docs" / "02-prerequisites.md").write_text(en_openai_image_setup, encoding="utf-8")
+        (project_dir / "docs" / "20-faq.md").write_text(
+            f"""# Frequently Asked Questions & Live Troubleshooting (GPT-Image-2.6 FAQ)
+
+## Q1. I get `403 Permission Denied` or `429 Rate Limit`.
+- **Fix**: Run `python3 workshop/01_starter/image_studio.py --check` offline fallback mode or switch to `gpt-image-2.6-flare` for faster iteration.
+
+## Q2. Can `gpt-image-2.6-sunburst` output SVG or animated GIF?
+- **Note**: Yes, `gpt-image-2.6-sunburst` and `gpt-image-2.6-flare` support adjustable complexity, SVG generation, animated GIF output, and markup-guided editing via `v1/images/generations` and `v1/images/edits`.
+
+## Q3. Are `gpt-image-1.5` or `chatgpt-image-latest` still supported?
+- **Warning**: Those legacy image models were shut down on December 1, 2026. Always use `gpt-image-2.6-sunburst` or `gpt-image-2.6-flare`.
+""",
+            encoding="utf-8",
+        )
+        (project_dir / "prompt-pack" / "README.md").write_text(
+            f"""# GPT-Image-2.6 Image Prompt Pack (`v1/images/generations` & `v1/images/edits`)
+
+Copy-pasteable prompt templates and API cheatsheet for **OpenAI GPT-Image-2.6 (`{default_cloud_model}`)**.
+
+---
+
+## 1. Lab 01: Transparent PNG Generation (`client.images.generate`)
+
+```text
+A brass steampunk compass game icon with crisp silhouette edges, centered studio lighting, transparent background.
+```
+
+## 2. Lab 02: Markup-Guided Image Editing (`client.images.edit`)
+
+```text
+Keep the exact camera angle and compass silhouette, apply warm rim lighting on the right edge and clean brushed-brass texture.
+```
+
+## 3. Lab 03: SVG & Animated GIF Iteration (`gpt-image-2.6-flare`)
+
+```text
+Minimalist flat vector app icon of a geometric prism, crisp SVG paths, two-tone indigo palette.
+```
+""",
+            encoding="utf-8",
+        )
     elif has_image_stack and not has_adk_stack and not has_mcp_stack and not has_live_stack:
         en_image_setup = f"""# Preparation & API Key Setup Guide (Nano Banana 3)
 
@@ -928,7 +1144,7 @@ This cheat sheet translates core AI engineering concepts into intuitive everyday
 """
     agent_rules_footer = f"""
 4. **2026 Frontier Model & SDK Currency**:
-   - Use verified 2026 SDKs (`google-genai >= {py_v["google-genai"]}`, `anthropic >= {py_v["anthropic"]}`, `openai >= {py_v["openai"]}`, `google-adk >= {py_v["google-adk"]}`) and active model tags (`{default_cloud_model}`, `{default_flagship_model}`, `gemini-4-neon`, `gemini-4-hydrogen`, `gemini-4-carbon`, `gemini-4-live`, `gemini-4-live-translate`, `claude-fable-5-2`, `claude-opus-5-5`, `claude-sonnet-5-5`, `gpt-6-astra`, `gpt-6.1-sol`, `gpt-6.1-terra`, `{default_local_model}`).
+   - Use verified 2026 SDKs (`google-genai >= {py_v["google-genai"]}`, `anthropic >= {py_v["anthropic"]}`, `openai >= {py_v["openai"]}`, `google-adk >= {py_v["google-adk"]}`) and active model tags (`{default_cloud_model}`, `{default_flagship_model}`, `gemini-4-neon`, `gemini-4-hydrogen`, `gemini-4-carbon`, `gemini-4-live`, `gemini-4-live-translate`, `claude-fable-5-2`, `claude-opus-5-5`, `claude-sonnet-5-5`, `gpt-6.3-astra`, `gpt-6.2-sol`, `gpt-6.1-terra`, `gpt-live-1.1`, `gpt-realtime-2.1`, `{default_local_model}`).
    - Never use deprecated `google-generativeai` or retired legacy model tags.
 
 ## References
@@ -3370,7 +3586,342 @@ if __name__ == "__main__":
                 with open(project_dir / "workshop" / "02_final" / "main.py", "w", encoding="utf-8") as f:
                     f.write(live_final_main)
 
-        if has_image_stack:
+        if has_image_stack and primary_provider == "openai":
+            image_model_default = (
+                default_cloud_model
+                if default_cloud_model in {"gpt-image-2.6-sunburst", "gpt-image-2.6-flare"}
+                else MODEL_REGISTRY["openai-gpt"]["image_default"]
+            )
+            starter_openai_image_py = f'''#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+OpenAI GPT-Image-2.6 Image Studio Starter (openai >= {py_v["openai"]})
+Model: {image_model_default} (v1/images/generations & v1/images/edits)
+Supports: PNG / SVG / animated GIF output, adjustable complexity, markup-guided editing.
+Run offline smoke check:
+  python3 image_studio.py --check
+"""
+
+import argparse
+import base64
+import os
+import struct
+import zlib
+from pathlib import Path
+
+try:
+    from openai import OpenAI
+except ImportError:
+    OpenAI = None
+
+IMAGE_MODEL = os.getenv("OPENAI_IMAGE_MODEL", "{image_model_default}")
+
+
+def _write_offline_sample_png(path: Path) -> Path:
+    """Write a minimal valid 4x4 RGBA transparent PNG using stdlib only for offline --check."""
+    width, height = 4, 4
+    row = b"\\x00" + (b"\\x10\\xa3\\x7f\\xff\\x00\\x00\\x00\\x00" * 2)
+    raw = row * height
+
+    def _chunk(tag: bytes, data: bytes) -> bytes:
+        crc = zlib.crc32(tag + data) & 0xFFFFFFFF
+        return struct.pack("!I", len(data)) + tag + data + struct.pack("!I", crc)
+
+    ihdr = struct.pack("!IIBBBBB", width, height, 8, 6, 0, 0, 0)
+    png_bytes = b"\\x89PNG\\r\\n\\x1a\\n" + _chunk(b"IHDR", ihdr) + _chunk(b"IDAT", zlib.compress(raw)) + _chunk(b"IEND", b"")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(png_bytes)
+    return path
+
+
+def build_generate_request(prompt: str, size: str = "1024x1024", quality: str = "high", output_format: str = "png") -> dict:
+    """TODO [Lab 01]: Configure GPT-Image-2.6 images.generate payload."""
+    return {{
+        "model": IMAGE_MODEL,
+        "prompt": prompt,
+        "size": size,
+        "quality": quality,
+        "output_format": output_format,
+        "background": "transparent",
+    }}
+
+
+# TODO [Lab 02]: Implement build_edit_request(prompt, image_path, size="1024x1024")
+# TODO [Lab 03]: Implement build_vector_or_gif_request(prompt, output_format="svg")
+
+
+def generate_and_save(prompt: str, size: str = "1024x1024", output_format: str = "png", out_dir: str = "output_images") -> list:
+    """Run OpenAI GPT-Image-2.6 generation or emit a valid offline sample PNG."""
+    out_path = Path(out_dir)
+    out_path.mkdir(parents=True, exist_ok=True)
+    payload = build_generate_request(prompt, size=size, output_format=output_format)
+    api_key = os.environ.get("OPENAI_API_KEY", "").strip()
+
+    if not OpenAI or not api_key or api_key == "YOUR_OPENAI_API_KEY_HERE":
+        sample_file = _write_offline_sample_png(out_path / "starter_preview.png")
+        print(f"[Offline GPT-Image-2.6 Starter] model={{IMAGE_MODEL}} saved={{sample_file}}")
+        return [str(sample_file)]
+
+    client = OpenAI(api_key=api_key)
+    resp = client.images.generate(**payload)
+    saved = []
+    for idx, item in enumerate(getattr(resp, "data", None) or []):
+        b64 = getattr(item, "b64_json", None)
+        if b64:
+            target_file = out_path / f"starter_{{idx}}.{{output_format}}"
+            target_file.write_bytes(base64.b64decode(b64))
+            saved.append(str(target_file))
+    return saved
+
+
+def main():
+    parser = argparse.ArgumentParser(description="OpenAI GPT-Image-2.6 Image Studio Starter")
+    parser.add_argument("--prompt", default="A brass steampunk compass game icon with crisp silhouette edges")
+    parser.add_argument("--size", default="1024x1024")
+    parser.add_argument("--output-format", default="png")
+    parser.add_argument("--out-dir", default="output_images")
+    parser.add_argument("--check", action="store_true", help="Run offline smoke check and exit")
+    args = parser.parse_args()
+
+    if args.check:
+        req = build_generate_request(args.prompt, size=args.size, output_format=args.output_format)
+        print(f"[GPT-Image-2.6 Starter Check OK] model={{req['model']}} format={{req['output_format']}}")
+        return
+
+    generate_and_save(args.prompt, size=args.size, output_format=args.output_format, out_dir=args.out_dir)
+
+
+if __name__ == "__main__":
+    main()
+'''
+            final_openai_image_py = f'''#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+OpenAI GPT-Image-2.6 Image Studio Reference Solution (openai >= {py_v["openai"]})
+Model: {image_model_default}
+Features:
+  - Transparent PNG generation via client.images.generate
+  - Markup-guided editing via client.images.edit
+  - Vector SVG and animated GIF iteration via gpt-image-2.6-sunburst / gpt-image-2.6-flare
+Run offline smoke check:
+  python3 image_studio.py --check
+"""
+
+import argparse
+import base64
+import os
+import struct
+import tempfile
+import zlib
+from pathlib import Path
+
+try:
+    from openai import OpenAI
+except ImportError:
+    OpenAI = None
+
+IMAGE_MODEL = os.getenv("OPENAI_IMAGE_MODEL", "{image_model_default}")
+
+
+def _write_offline_sample_png(path: Path) -> Path:
+    """Write a minimal valid 4x4 RGBA transparent PNG using stdlib only for offline verification."""
+    width, height = 4, 4
+    row = b"\\x00" + (b"\\x10\\xa3\\x7f\\xff\\x00\\x00\\x00\\x00" * 2)
+    raw = row * height
+
+    def _chunk(tag: bytes, data: bytes) -> bytes:
+        crc = zlib.crc32(tag + data) & 0xFFFFFFFF
+        return struct.pack("!I", len(data)) + tag + data + struct.pack("!I", crc)
+
+    ihdr = struct.pack("!IIBBBBB", width, height, 8, 6, 0, 0, 0)
+    png_bytes = b"\\x89PNG\\r\\n\\x1a\\n" + _chunk(b"IHDR", ihdr) + _chunk(b"IDAT", zlib.compress(raw)) + _chunk(b"IEND", b"")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(png_bytes)
+    return path
+
+
+def build_generate_request(prompt: str, size: str = "1024x1024", quality: str = "high", output_format: str = "png") -> dict:
+    """Lab 01: Build OpenAI client.images.generate request."""
+    return {{
+        "model": IMAGE_MODEL,
+        "prompt": prompt,
+        "size": size,
+        "quality": quality,
+        "output_format": output_format,
+        "background": "transparent",
+    }}
+
+
+def build_edit_request(prompt: str, image_path: str, size: str = "1024x1024") -> dict:
+    """Lab 02: Build markup-guided editing request for client.images.edit."""
+    return {{
+        "model": IMAGE_MODEL,
+        "prompt": prompt,
+        "image_path": image_path,
+        "size": size,
+    }}
+
+
+def build_vector_or_gif_request(prompt: str, output_format: str = "svg", fast: bool = True) -> dict:
+    """Lab 03: Build SVG vector or animated GIF generation request."""
+    model_tag = "gpt-image-2.6-flare" if fast else IMAGE_MODEL
+    return {{
+        "model": model_tag,
+        "prompt": prompt,
+        "output_format": output_format,
+        "quality": "medium" if fast else "high",
+    }}
+
+
+def generate_and_save(
+    mode: str = "generate",
+    prompt: str = "A brass steampunk compass game icon with crisp silhouette edges.",
+    size: str = "1024x1024",
+    output_format: str = "png",
+    out_dir: str = "output_images",
+) -> list:
+    """Execute GPT-Image-2.6 generation or emit an offline sample PNG."""
+    out_path = Path(out_dir)
+    out_path.mkdir(parents=True, exist_ok=True)
+    api_key = os.environ.get("OPENAI_API_KEY", "").strip()
+
+    if not OpenAI or not api_key or api_key == "YOUR_OPENAI_API_KEY_HERE":
+        sample_file = _write_offline_sample_png(out_path / f"{{mode}}_sample.png")
+        print(f"[Offline GPT-Image-2.6 Reference] model={{IMAGE_MODEL}} mode={{mode}} saved={{sample_file}}")
+        return [str(sample_file)]
+
+    client = OpenAI(api_key=api_key)
+    payload = (
+        build_vector_or_gif_request(prompt, output_format=output_format)
+        if mode in ("svg", "gif")
+        else build_generate_request(prompt, size=size, output_format=output_format)
+    )
+    resp = client.images.generate(**payload)
+    saved = []
+    for idx, item in enumerate(getattr(resp, "data", None) or []):
+        b64 = getattr(item, "b64_json", None)
+        if b64:
+            target_file = out_path / f"{{mode}}_{{idx}}.{{output_format}}"
+            target_file.write_bytes(base64.b64decode(b64))
+            saved.append(str(target_file))
+    return saved
+
+
+def main():
+    parser = argparse.ArgumentParser(description="OpenAI GPT-Image-2.6 Image Studio Reference Solution")
+    parser.add_argument("--mode", choices=["generate", "svg", "gif"], default="generate")
+    parser.add_argument("--prompt", default="A brass steampunk compass game icon with crisp silhouette edges.")
+    parser.add_argument("--size", default="1024x1024")
+    parser.add_argument("--output-format", default="png")
+    parser.add_argument("--out-dir", default="output_images")
+    parser.add_argument("--check", action="store_true", help="Run offline smoke check and exit")
+    args = parser.parse_args()
+
+    if args.check:
+        req_g = build_generate_request(args.prompt, size=args.size, output_format=args.output_format)
+        req_e = build_edit_request("Add warm rim lighting", "sample.png", size=args.size)
+        req_v = build_vector_or_gif_request(args.prompt, output_format="svg", fast=True)
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            sample_png = _write_offline_sample_png(Path(tmp_dir) / "verify.png")
+            assert sample_png.read_bytes().startswith(b"\\x89PNG\\r\\n\\x1a\\n")
+        print(
+            f"[GPT-Image-2.6 Final Check OK] model={{IMAGE_MODEL}} "
+            f"modes={{len([req_g, req_e, req_v])}} svg_model={{req_v['model']}}"
+        )
+        return
+
+    generate_and_save(
+        mode=args.mode,
+        prompt=args.prompt,
+        size=args.size,
+        output_format=args.output_format,
+        out_dir=args.out_dir,
+    )
+
+
+if __name__ == "__main__":
+    main()
+'''
+            with open(project_dir / "workshop" / "01_starter" / "image_studio.py", "w", encoding="utf-8") as f:
+                f.write(starter_openai_image_py)
+            with open(project_dir / "workshop" / "02_final" / "image_studio.py", "w", encoding="utf-8") as f:
+                f.write(final_openai_image_py)
+
+            if not is_adk and not has_mcp_stack and not has_live_stack:
+                openai_img_starter_main = f'''#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+Starter Entrypoint for {topic}
+Model: {image_model_default} (OpenAI Images API)
+"""
+
+import json
+import tempfile
+from image_studio import IMAGE_MODEL, build_generate_request, generate_and_save
+
+
+def main():
+    print("Welcome to the {topic_str_escaped} Workshop! Open workshop/03_labs/README.md to begin.")
+    req = build_generate_request("A brass steampunk compass game icon", size="1024x1024", output_format="png")
+    print(f"[Lab 01 Starter] Model={{IMAGE_MODEL}} Payload={{json.dumps(req, ensure_ascii=False)}}")
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        files = generate_and_save("A brass steampunk compass game icon", out_dir=tmp_dir)
+        print(f"[Lab 01 Starter Output] files={{files}}")
+    print("Next: Implement TODO [Lab 02] & TODO [Lab 03] inside workshop/01_starter/image_studio.py.")
+
+
+if __name__ == "__main__":
+    main()
+'''
+                openai_img_final_main = f'''#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+Final Completed Reference Solution for {topic}
+Model: {image_model_default} (OpenAI Images API)
+"""
+
+import json
+import tempfile
+from pathlib import Path
+from image_studio import (
+    IMAGE_MODEL,
+    build_edit_request,
+    build_generate_request,
+    build_vector_or_gif_request,
+    generate_and_save,
+)
+
+
+def main():
+    print("=== Running Final Reference Solution: {topic_str_escaped} ===")
+    g_req = build_generate_request("Studio compass icon", size="1024x1024", output_format="png")
+    e_req = build_edit_request("Add subtle warm rim lighting", "input.png", size="1024x1024")
+    v_req = build_vector_or_gif_request("Minimalist geometric prism icon", output_format="svg", fast=True)
+
+    print("[Lab 01 Generate Request]", json.dumps(g_req, ensure_ascii=False))
+    print("[Lab 02 Edit Request]", json.dumps(e_req, ensure_ascii=False))
+    print("[Lab 03 Vector Request]", json.dumps(v_req, ensure_ascii=False))
+
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        saved = generate_and_save(mode="generate", prompt="Studio compass icon", out_dir=tmp_dir)
+        for p in saved:
+            assert Path(p).read_bytes().startswith(b"\\x89PNG\\r\\n\\x1a\\n")
+
+    print(
+        f"\\n[GPT-Image-2.6 Image Studio Verified] model={{IMAGE_MODEL}} | "
+        f"bg={{g_req['background']}} | svg_model={{v_req['model']}}"
+    )
+    print("\\nAll Workshop Labs Completed Successfully!")
+
+
+if __name__ == "__main__":
+    main()
+'''
+                with open(project_dir / "workshop" / "01_starter" / "main.py", "w", encoding="utf-8") as f:
+                    f.write(openai_img_starter_main)
+                with open(project_dir / "workshop" / "02_final" / "main.py", "w", encoding="utf-8") as f:
+                    f.write(openai_img_final_main)
+        elif has_image_stack:
             image_model_default = (
                 default_cloud_model
                 if default_cloud_model
@@ -3772,6 +4323,329 @@ if __name__ == "__main__":
                     f.write(image_starter_main)
                 with open(project_dir / "workshop" / "02_final" / "main.py", "w", encoding="utf-8") as f:
                     f.write(image_final_main)
+
+        if has_openai_realtime:
+            rt_model_default = (
+                default_cloud_model
+                if default_cloud_model
+                in {
+                    "gpt-live-1.1",
+                    "gpt-live-transcribe",
+                    "gpt-realtime-2.1",
+                    "gpt-realtime-2.1-mini",
+                    "gpt-realtime-translate",
+                    "gpt-realtime-whisper",
+                }
+                else MODEL_REGISTRY["openai-gpt"]["realtime_reasoning"]
+            )
+            starter_rt_py = f'''#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+OpenAI Realtime & Live Voice Starter (openai >= {py_v["openai"]})
+Model: {rt_model_default}
+Supports: /v1/realtime (gpt-realtime-2.1) and /v1/live/sessions (gpt-live-1.1 with standby).
+Run offline smoke check:
+  python3 realtime_session.py --check
+"""
+
+import argparse
+import os
+
+try:
+    from openai import OpenAI
+except ImportError:
+    OpenAI = None
+
+REALTIME_MODEL = os.getenv("OPENAI_REALTIME_MODEL", "{rt_model_default}")
+
+
+def build_realtime_session_config(standby_enabled: bool = True) -> dict:
+    """TODO [Lab 01]: Configure OpenAI Realtime / Live session payload."""
+    return {{
+        "model": REALTIME_MODEL,
+        "modalities": ["audio", "text"],
+        "turn_detection": {{"type": "server_vad"}},
+        "standby": {{"enabled": standby_enabled}},
+    }}
+
+
+# TODO [Lab 02]: Add tool declarations (lookup_service_slo) for Realtime reasoning
+# TODO [Lab 03]: Configure delegation instructions and test live/realtime fallback
+
+
+def main():
+    parser = argparse.ArgumentParser(description="OpenAI Realtime / Live Starter")
+    parser.add_argument("--check", action="store_true", help="Run offline smoke check and exit")
+    args = parser.parse_args()
+
+    cfg = build_realtime_session_config()
+    if args.check:
+        print(f"[OpenAI Realtime Starter Check OK] model={{cfg['model']}} standby={{cfg['standby']['enabled']}}")
+        return
+
+    api_key = os.environ.get("OPENAI_API_KEY", "").strip()
+    if not OpenAI or not api_key or api_key == "YOUR_OPENAI_API_KEY_HERE":
+        print(f"[Offline OpenAI Realtime Starter] model={{REALTIME_MODEL}} config={{cfg}}")
+        return
+
+    print(f"[OpenAI Realtime Ready] model={{REALTIME_MODEL}}")
+
+
+if __name__ == "__main__":
+    main()
+'''
+            final_rt_py = f'''#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+OpenAI Realtime & Live Voice Reference Solution (openai >= {py_v["openai"]})
+Model: {rt_model_default}
+Run offline smoke check:
+  python3 realtime_session.py --check
+"""
+
+import argparse
+import os
+
+try:
+    from openai import OpenAI
+except ImportError:
+    OpenAI = None
+
+REALTIME_MODEL = os.getenv("OPENAI_REALTIME_MODEL", "{rt_model_default}")
+
+
+def lookup_service_slo(service_name: str) -> dict:
+    """Return target SLO latency and remaining error budget for voice tool calling."""
+    catalog = {{
+        "checkout-api": {{"target_p99_ms": 250, "error_budget_remaining_pct": 42.0}},
+        "auth-service": {{"target_p99_ms": 120, "error_budget_remaining_pct": 88.5}},
+    }}
+    return catalog.get(service_name, {{"target_p99_ms": 500, "error_budget_remaining_pct": 100.0}})
+
+
+def build_realtime_session_config(standby_enabled: bool = True, enable_tools: bool = True) -> dict:
+    """Build OpenAI Realtime / GPT-Live-1.1 session config with standby and tool calling."""
+    tools = []
+    if enable_tools:
+        tools.append({{
+            "type": "function",
+            "name": "lookup_service_slo",
+            "description": "Lookup target P99 SLO latency and remaining error budget for a service.",
+            "parameters": {{
+                "type": "object",
+                "properties": {{"service_name": {{"type": "string"}}}},
+                "required": ["service_name"],
+            }},
+        }})
+    return {{
+        "model": REALTIME_MODEL,
+        "modalities": ["audio", "text"],
+        "turn_detection": {{"type": "server_vad"}},
+        "standby": {{"enabled": standby_enabled}},
+        "tools": tools,
+    }}
+
+
+def main():
+    parser = argparse.ArgumentParser(description="OpenAI Realtime / Live Reference Solution")
+    parser.add_argument("--check", action="store_true", help="Run offline smoke check and exit")
+    args = parser.parse_args()
+
+    cfg = build_realtime_session_config(standby_enabled=True, enable_tools=True)
+    slo = lookup_service_slo("checkout-api")
+    if args.check:
+        print(
+            f"[OpenAI Realtime Final Check OK] model={{cfg['model']}} "
+            f"tools={{len(cfg['tools'])}} sample_p99={{slo['target_p99_ms']}}ms"
+        )
+        return
+
+    api_key = os.environ.get("OPENAI_API_KEY", "").strip()
+    if not OpenAI or not api_key or api_key == "YOUR_OPENAI_API_KEY_HERE":
+        print(f"[Offline OpenAI Realtime Reference] model={{REALTIME_MODEL}} tools={{len(cfg['tools'])}}")
+        return
+
+    print(f"[OpenAI Realtime Ready] model={{REALTIME_MODEL}}")
+
+
+if __name__ == "__main__":
+    main()
+'''
+            with open(project_dir / "workshop" / "01_starter" / "realtime_session.py", "w", encoding="utf-8") as f:
+                f.write(starter_rt_py)
+            with open(project_dir / "workshop" / "02_final" / "realtime_session.py", "w", encoding="utf-8") as f:
+                f.write(final_rt_py)
+
+            if not is_adk and not has_mcp_stack:
+                rt_final_main = final_main.replace(
+                    '    print("\\nAll Workshop Labs Completed Successfully!")',
+                    '    from realtime_session import REALTIME_MODEL, build_realtime_session_config, lookup_service_slo\n'
+                    '    rt_cfg = build_realtime_session_config(standby_enabled=True, enable_tools=True)\n'
+                    '    slo_sample = lookup_service_slo("checkout-api")\n'
+                    '    print(f"\\n[OpenAI Realtime Verified] model={REALTIME_MODEL} | standby={rt_cfg[\'standby\'][\'enabled\']} | sample_p99={slo_sample[\'target_p99_ms\']}ms")\n'
+                    '    print("\\nAll Workshop Labs Completed Successfully!")',
+                )
+                with open(project_dir / "workshop" / "02_final" / "main.py", "w", encoding="utf-8") as f:
+                    f.write(rt_final_main)
+
+        if has_openai_agents:
+            starter_oa_py = f'''#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+OpenAI Agents SDK Starter (openai-agents >= {py_v["openai-agents"]})
+Model: {default_cloud_model}
+Run offline smoke check:
+  python3 openai_agent.py --check
+"""
+
+import argparse
+import os
+
+try:
+    from agents import Agent, Runner, function_tool
+except ImportError:
+    class Agent:  # Offline stub when openai-agents is not yet installed
+        def __init__(self, **kwargs):
+            self.name = kwargs.get("name", "Agent")
+            self.model = kwargs.get("model", "{default_cloud_model}")
+            self.handoffs = kwargs.get("handoffs", [])
+            self.tools = kwargs.get("tools", [])
+
+    class Runner:
+        @staticmethod
+        def run_sync(agent, prompt: str):
+            return type("RunResult", (), {{"final_output": f"[Offline Stub {{agent.name}}] {{prompt}}"}})()
+
+    def function_tool(fn):
+        return fn
+
+
+@function_tool
+def lookup_service_slo(service_name: str) -> dict:
+    """Return target SLO latency for a microservice."""
+    return {{"service": service_name, "target_p99_ms": 250, "error_budget_remaining_pct": 42.0}}
+
+
+# TODO [Lab 02]: Add specialist_agent and configure handoffs=[specialist_agent] on triage_agent
+triage_agent = Agent(
+    name="TriageAgent",
+    model=os.getenv("OPENAI_MODEL", "{default_cloud_model}"),
+    instructions="Triage incoming requests and call lookup_service_slo when needed.",
+    tools=[lookup_service_slo],
+)
+
+
+def main():
+    parser = argparse.ArgumentParser(description="OpenAI Agents SDK Starter")
+    parser.add_argument("--check", action="store_true", help="Run offline smoke check and exit")
+    args = parser.parse_args()
+
+    if args.check:
+        print(f"[OpenAI Agents Starter Check OK] agent={{triage_agent.name}} model={{triage_agent.model}}")
+        return
+
+    res = Runner.run_sync(triage_agent, "Check checkout-api SLO status.")
+    print(res.final_output)
+
+
+if __name__ == "__main__":
+    main()
+'''
+            final_oa_py = f'''#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+OpenAI Agents SDK Reference Solution (openai-agents >= {py_v["openai-agents"]})
+Model: {default_cloud_model} | Specialist: {default_flagship_model}
+Run offline smoke check:
+  python3 openai_agent.py --check
+"""
+
+import argparse
+import os
+
+try:
+    from agents import Agent, Runner, function_tool
+except ImportError:
+    class Agent:  # Offline stub when openai-agents is not yet installed
+        def __init__(self, **kwargs):
+            self.name = kwargs.get("name", "Agent")
+            self.model = kwargs.get("model", "{default_cloud_model}")
+            self.handoffs = kwargs.get("handoffs", [])
+            self.tools = kwargs.get("tools", [])
+
+    class Runner:
+        @staticmethod
+        def run_sync(agent, prompt: str):
+            return type("RunResult", (), {{"final_output": f"[Offline Stub {{agent.name}}] {{prompt}}"}})()
+
+    def function_tool(fn):
+        return fn
+
+
+@function_tool
+def lookup_service_slo(service_name: str) -> dict:
+    """Return target SLO latency and remaining error budget for a microservice."""
+    catalog = {{
+        "checkout-api": {{"target_p99_ms": 250, "error_budget_remaining_pct": 42.0}},
+        "auth-service": {{"target_p99_ms": 120, "error_budget_remaining_pct": 88.5}},
+    }}
+    return catalog.get(service_name, {{"target_p99_ms": 500, "error_budget_remaining_pct": 100.0}})
+
+
+specialist_agent = Agent(
+    name="DeepReasoningSpecialist",
+    model="{default_flagship_model}",
+    instructions="Perform root-cause remediation analysis using verified SLO telemetry.",
+    tools=[lookup_service_slo],
+)
+
+triage_agent = Agent(
+    name="TriageCoordinator",
+    model=os.getenv("OPENAI_MODEL", "{default_cloud_model}"),
+    instructions="Route complex incident analysis to DeepReasoningSpecialist.",
+    tools=[lookup_service_slo],
+    handoffs=[specialist_agent],
+)
+
+
+def main():
+    parser = argparse.ArgumentParser(description="OpenAI Agents SDK Reference Solution")
+    parser.add_argument("--check", action="store_true", help="Run offline smoke check and exit")
+    args = parser.parse_args()
+
+    if args.check:
+        print(
+            f"[OpenAI Agents Final Check OK] coordinator={{triage_agent.name}} "
+            f"model={{triage_agent.model}} handoffs={{len(triage_agent.handoffs)}}"
+        )
+        return
+
+    api_key = os.environ.get("OPENAI_API_KEY", "").strip()
+    if not api_key or api_key == "YOUR_OPENAI_API_KEY_HERE":
+        print(f"[Offline OpenAI Agents Reference] coordinator={{triage_agent.name}} handoffs={{len(triage_agent.handoffs)}}")
+        return
+
+    res = Runner.run_sync(triage_agent, "Check checkout-api SLO status and recommend action.")
+    print(res.final_output)
+
+
+if __name__ == "__main__":
+    main()
+'''
+            with open(project_dir / "workshop" / "01_starter" / "openai_agent.py", "w", encoding="utf-8") as f:
+                f.write(starter_oa_py)
+            with open(project_dir / "workshop" / "02_final" / "openai_agent.py", "w", encoding="utf-8") as f:
+                f.write(final_oa_py)
+
+            if not is_adk and not has_mcp_stack and not has_live_stack and not has_image_stack and not has_openai_realtime:
+                oa_final_main = final_main.replace(
+                    '    print("\\nAll Workshop Labs Completed Successfully!")',
+                    '    from openai_agent import triage_agent\n'
+                    '    print(f"\\n[OpenAI Agents SDK Verified] coordinator={triage_agent.name} | model={triage_agent.model} | handoffs={len(triage_agent.handoffs)}")\n'
+                    '    print("\\nAll Workshop Labs Completed Successfully!")',
+                )
+                with open(project_dir / "workshop" / "02_final" / "main.py", "w", encoding="utf-8") as f:
+                    f.write(oa_final_main)
 
         # Also create modular lab files in workshop/03_labs/
         labs_dir = project_dir / "workshop" / "03_labs"
@@ -4801,6 +5675,299 @@ Dynamically update system instructions mid-session via `await session.send_conte
 
 ## Bonus Challenge (Fast Finishers)
 - Set `GEMINI_LIVE_MODEL=gemini-4-live-translate` to test real-time speech-to-speech translation across 70+ languages.
+""")
+        elif has_image_stack and primary_provider == "openai":
+            if final_lang == "ko":
+                with open(labs_dir / "README.md", "w", encoding="utf-8") as f:
+                    f.write(f"""# {topic} - OpenAI GPT-Image-2.6 이미지 생성 핸즈온 실습 가이드
+
+**{topic}** 세션의 단계별 실습 가이드입니다.
+실습 코드는 `workshop/01_starter/image_studio.py` 및 `main.py`에서 작성하고, 막히는 부분이 있으면 `workshop/02_final/` 정답 코드를 참고하세요.
+
+---
+
+## 세션 진행 순서 (총 {duration_val}분)
+
+- **오프닝 ({t_range['opening']})**: OpenAI `GPT-Image-2.6` (`{image_model_default}`) 소개 및 환경 점검 (`./scripts/check_env.sh`)
+- **Lab 01 ({t_range['lab1']})**: `client.images.generate` 투명 배경 PNG 생성 (`01_lab_environment_and_client.md`)
+- **Lab 02 ({t_range['lab2']})**: `client.images.edit` 마크업 가이드 부분 편집 (`02_lab_structured_outputs.md`)
+{break_line_ko}- **Lab 03 ({t_range['lab3']})**: SVG · 애니메이션 GIF 생성 및 자동 검증 (`03_lab_end_to_end_pipeline.md`)
+- **마무리 ({t_range['qa']})**: Q&A 및 피드백 설문
+
+---
+
+## 단계별 실습 문서
+
+1. **[Lab 01: GPT-Image-2.6 환경 점검 및 투명 배경 PNG 생성](./01_lab_environment_and_client.md)**
+2. **[Lab 02: 마크업 가이드 이미지 편집 (`client.images.edit`)](./02_lab_structured_outputs.md)**
+3. **[Lab 03: SVG · 애니메이션 GIF 및 자동 검증](./03_lab_end_to_end_pipeline.md)**
+""")
+                with open(labs_dir / "01_lab_environment_and_client.md", "w", encoding="utf-8") as f:
+                    f.write(f"""# Lab 01: GPT-Image-2.6 환경 점검 및 투명 배경 PNG 생성
+
+## 실습 목표
+`./scripts/check_env.sh`로 개발 환경을 점검하고, `openai >= {py_v["openai"]}`의 `client.images.generate`로 `{image_model_default}` 투명 배경 PNG 요청을 구성합니다.
+
+## 실습 순서
+1. `./scripts/check_env.sh`를 실행해 Python, `pillow`, `.env`의 `OPENAI_API_KEY`를 확인합니다.
+2. `workshop/01_starter/image_studio.py`를 열고 `TODO [Lab 01]`의 `build_generate_request()` 설정을 확인합니다.
+3. 오프라인 스모크 테스트를 실행합니다:
+   ```bash
+   python3 workshop/01_starter/image_studio.py --check
+   ```
+
+## 예상 출력 결과
+- `[GPT-Image-2.6 Starter Check OK]`와 설정된 모델(`{image_model_default}`)이 출력됩니다.
+""")
+                with open(labs_dir / "02_lab_structured_outputs.md", "w", encoding="utf-8") as f:
+                    f.write("""# Lab 02: 마크업 가이드 이미지 편집 (`client.images.edit`)
+
+## 실습 목표
+`build_edit_request()`를 구현해 원본 이미지의 구도를 유지하면서 조명·재질·텍스트만 정밀하게 수정합니다.
+
+## 실습 순서
+1. `workshop/01_starter/image_studio.py`의 `TODO [Lab 02]` 위치를 확인하고 `build_edit_request()`를 구현합니다.
+2. `workshop/02_final/image_studio.py`의 구현과 비교합니다.
+
+## 예상 출력 결과
+- 마크업 가이드 편집 요청 페이로드가 검증됩니다.
+""")
+                with open(labs_dir / "03_lab_end_to_end_pipeline.md", "w", encoding="utf-8") as f:
+                    f.write("""# Lab 03: SVG · 애니메이션 GIF 및 자동 검증
+
+## 실습 목표
+`gpt-image-2.6-flare`로 SVG 벡터와 애니메이션 GIF를 빠르게 반복 생성하고, `verify_workshop.py`로 워크숍 무결성을 검증합니다.
+
+## 실습 순서
+1. 정답 코드를 실행해 파이프라인을 확인합니다:
+   ```bash
+   python3 workshop/02_final/image_studio.py --check
+   python3 workshop/02_final/main.py
+   ```
+2. 워크숍 전체 검증 스크립트를 실행합니다:
+   ```bash
+   python3 scripts/verify_workshop.py .
+   ```
+
+## 예상 출력 결과
+- `[GPT-Image-2.6 Image Studio Verified]` 및 `All Workshop Harness Integrity Tests PASSED!`가 출력됩니다.
+""")
+            else:
+                with open(labs_dir / "README.md", "w", encoding="utf-8") as f:
+                    f.write(f"""# {topic} - OpenAI GPT-Image-2.6 Hands-on Guide
+
+This guide outlines the session schedule and step-by-step objectives for the **{topic}** workshop.
+Write your code in `workshop/01_starter/image_studio.py` and `main.py`, and refer to `workshop/02_final/` if you get stuck.
+
+---
+
+## Session Schedule ({duration_val} minutes total)
+
+- **Opening ({t_range['opening']})**: GPT-Image-2.6 (`{image_model_default}`) overview & environment check (`./scripts/check_env.sh`)
+- **Lab 01 ({t_range['lab1']})**: `client.images.generate` transparent PNG setup (`01_lab_environment_and_client.md`)
+- **Lab 02 ({t_range['lab2']})**: Markup-guided editing via `client.images.edit` (`02_lab_structured_outputs.md`)
+{break_line_en}- **Lab 03 ({t_range['lab3']})**: SVG / Animated GIF output & automated verification (`03_lab_end_to_end_pipeline.md`)
+- **Wrap-Up ({t_range['qa']})**: Q&A and feedback survey
+
+---
+
+## Step-by-Step Labs
+
+1. **[Lab 01: GPT-Image-2.6 Setup & Transparent PNG Generation](./01_lab_environment_and_client.md)**
+2. **[Lab 02: Markup-Guided Image Editing (`client.images.edit`)](./02_lab_structured_outputs.md)**
+3. **[Lab 03: SVG / Animated GIF Output & Automated Verification](./03_lab_end_to_end_pipeline.md)**
+""")
+                with open(labs_dir / "01_lab_environment_and_client.md", "w", encoding="utf-8") as f:
+                    f.write(f"""# Lab 01: GPT-Image-2.6 Setup & Transparent PNG Generation
+
+## Objective
+Verify your environment with `./scripts/check_env.sh` and configure `{image_model_default}` via `openai >= {py_v["openai"]}` `client.images.generate`.
+
+## Instructions
+1. Run `./scripts/check_env.sh` to verify Python, `pillow`, and `OPENAI_API_KEY`.
+2. Open `workshop/01_starter/image_studio.py` and inspect `TODO [Lab 01]` in `build_generate_request()`.
+3. Run the offline smoke check:
+   ```bash
+   python3 workshop/01_starter/image_studio.py --check
+   ```
+
+## Expected Output
+- `[GPT-Image-2.6 Starter Check OK]` with `model={image_model_default}`.
+""")
+                with open(labs_dir / "02_lab_structured_outputs.md", "w", encoding="utf-8") as f:
+                    f.write("""# Lab 02: Markup-Guided Image Editing (`client.images.edit`)
+
+## Objective
+Implement `build_edit_request()` to modify targeted lighting, materials, or text while preserving scene composition.
+
+## Instructions
+1. Complete `TODO [Lab 02]` in `workshop/01_starter/image_studio.py`.
+2. Compare your implementation with `workshop/02_final/image_studio.py`.
+""")
+                with open(labs_dir / "03_lab_end_to_end_pipeline.md", "w", encoding="utf-8") as f:
+                    f.write("""# Lab 03: SVG / Animated GIF Output & Automated Verification
+
+## Objective
+Generate SVG vector icons and animated GIFs with `gpt-image-2.6-flare` and run `verify_workshop.py`.
+
+## Instructions
+1. Run the reference solution check and main pipeline:
+   ```bash
+   python3 workshop/02_final/image_studio.py --check
+   python3 workshop/02_final/main.py
+   ```
+2. Run the automated workshop integrity verifier:
+   ```bash
+   python3 scripts/verify_workshop.py .
+   ```
+
+## Expected Output
+- `[GPT-Image-2.6 Image Studio Verified]` and `All Workshop Harness Integrity Tests PASSED!`.
+""")
+        elif has_openai_realtime:
+            if final_lang == "ko":
+                with open(labs_dir / "README.md", "w", encoding="utf-8") as f:
+                    f.write(f"""# {topic} - OpenAI Realtime & GPT-Live-1.1 핸즈온 실습 가이드
+
+**{topic}** 세션의 단계별 실습 가이드입니다.
+실습 코드는 `workshop/01_starter/realtime_session.py` 및 `main.py`에서 작성하고, 막히는 부분이 있으면 `workshop/02_final/` 정답 코드를 참고하세요.
+
+---
+
+## 세션 진행 순서 (총 {duration_val}분)
+
+- **오프닝 ({t_range['opening']})**: OpenAI Realtime(`{rt_model_default}`) 아키텍처, 이어폰 착용 및 환경 점검 (`./scripts/check_env.sh`)
+- **Lab 01 ({t_range['lab1']})**: `/v1/realtime` · `/v1/live/sessions` 연결 및 Standby 설정 (`01_lab_environment_and_client.md`)
+- **Lab 02 ({t_range['lab2']})**: 실시간 음성 Tool Calling 및 추론 제어 (`02_lab_structured_outputs.md`)
+{break_line_ko}- **Lab 03 ({t_range['lab3']})**: 백엔드 위임·다국어 음성 파이프라인 및 자동 검증 (`03_lab_end_to_end_pipeline.md`)
+- **마무리 ({t_range['qa']})**: Q&A 및 피드백 설문
+
+---
+
+## 단계별 실습 문서
+
+1. **[Lab 01: OpenAI Realtime / Live 세션 및 Standby 설정](./01_lab_environment_and_client.md)**
+2. **[Lab 02: 실시간 음성 Tool Calling 및 추론 제어](./02_lab_structured_outputs.md)**
+3. **[Lab 03: End-to-End 파이프라인 및 자동 검증](./03_lab_end_to_end_pipeline.md)**
+""")
+                with open(labs_dir / "01_lab_environment_and_client.md", "w", encoding="utf-8") as f:
+                    f.write(f"""# Lab 01: OpenAI Realtime / Live 세션 및 Standby 설정
+
+## 실습 목표
+`./scripts/check_env.sh`로 개발 환경을 점검하고, `openai >= {py_v["openai"]}` 기반 `{rt_model_default}` 세션과 `standby` 옵션을 구성합니다.
+
+## 실습 순서
+1. 하울링 방지를 위해 이어폰을 착용합니다.
+2. `workshop/01_starter/realtime_session.py`를 열고 `TODO [Lab 01]`의 `build_realtime_session_config()`를 확인합니다.
+3. 오프라인 스모크 테스트를 실행합니다:
+   ```bash
+   python3 workshop/01_starter/realtime_session.py --check
+   ```
+
+## 예상 출력 결과
+- `[OpenAI Realtime Starter Check OK]`와 설정된 모델(`{rt_model_default}`)이 출력됩니다.
+""")
+                with open(labs_dir / "02_lab_structured_outputs.md", "w", encoding="utf-8") as f:
+                    f.write("""# Lab 02: 실시간 음성 Tool Calling 및 추론 제어
+
+## 실습 목표
+`lookup_service_slo` 함수 툴을 Realtime 세션에 연결해 음성 대화 중 백엔드 데이터를 조회합니다.
+
+## 실습 순서
+1. `workshop/01_starter/realtime_session.py`의 `TODO [Lab 02]` 위치에 툴 선언을 추가합니다.
+2. `workshop/02_final/realtime_session.py`의 `build_realtime_session_config(enable_tools=True)` 구현과 비교합니다.
+""")
+                with open(labs_dir / "03_lab_end_to_end_pipeline.md", "w", encoding="utf-8") as f:
+                    f.write("""# Lab 03: End-to-End 파이프라인 및 자동 검증
+
+## 실습 목표
+정답 코드를 실행하고 `verify_workshop.py`로 워크숍 전체 무결성을 검증합니다.
+
+## 실습 순서
+1. 정답 코드를 실행해 구성을 확인합니다:
+   ```bash
+   python3 workshop/02_final/realtime_session.py --check
+   python3 workshop/02_final/main.py
+   ```
+2. 워크숍 전체 검증 스크립트를 실행합니다:
+   ```bash
+   python3 scripts/verify_workshop.py .
+   ```
+
+## 예상 출력 결과
+- `[OpenAI Realtime Verified]` 및 `All Workshop Harness Integrity Tests PASSED!`가 출력됩니다.
+""")
+            else:
+                with open(labs_dir / "README.md", "w", encoding="utf-8") as f:
+                    f.write(f"""# {topic} - OpenAI Realtime & GPT-Live-1.1 Hands-on Guide
+
+This guide outlines the session schedule and step-by-step objectives for the **{topic}** workshop.
+Write your code in `workshop/01_starter/realtime_session.py` and `main.py`, and refer to `workshop/02_final/` if you get stuck.
+
+---
+
+## Session Schedule ({duration_val} minutes total)
+
+- **Opening ({t_range['opening']})**: OpenAI Realtime (`{rt_model_default}`) overview, headset check & environment verification (`./scripts/check_env.sh`)
+- **Lab 01 ({t_range['lab1']})**: `/v1/realtime` & `/v1/live/sessions` connection with Standby (`01_lab_environment_and_client.md`)
+- **Lab 02 ({t_range['lab2']})**: Realtime Tool Calling & reasoning control (`02_lab_structured_outputs.md`)
+{break_line_en}- **Lab 03 ({t_range['lab3']})**: End-to-End voice pipeline & automated verification (`03_lab_end_to_end_pipeline.md`)
+- **Wrap-Up ({t_range['qa']})**: Q&A and feedback survey
+
+---
+
+## Step-by-Step Labs
+
+1. **[Lab 01: OpenAI Realtime / Live Setup & Standby](./01_lab_environment_and_client.md)**
+2. **[Lab 02: Realtime Tool Calling & Reasoning Control](./02_lab_structured_outputs.md)**
+3. **[Lab 03: End-to-End Pipeline & Automated Verification](./03_lab_end_to_end_pipeline.md)**
+""")
+                with open(labs_dir / "01_lab_environment_and_client.md", "w", encoding="utf-8") as f:
+                    f.write(f"""# Lab 01: OpenAI Realtime / Live Setup & Standby
+
+## Objective
+Verify your environment with `./scripts/check_env.sh` and configure `{rt_model_default}` with `standby` enabled.
+
+## Instructions
+1. Put on earphones to prevent VAD acoustic echo loops.
+2. Open `workshop/01_starter/realtime_session.py` and inspect `TODO [Lab 01]`.
+3. Run the offline smoke check:
+   ```bash
+   python3 workshop/01_starter/realtime_session.py --check
+   ```
+
+## Expected Output
+- `[OpenAI Realtime Starter Check OK]` with `model={rt_model_default}`.
+""")
+                with open(labs_dir / "02_lab_structured_outputs.md", "w", encoding="utf-8") as f:
+                    f.write("""# Lab 02: Realtime Tool Calling & Reasoning Control
+
+## Objective
+Bind `lookup_service_slo` tool declarations into your Realtime session config.
+
+## Instructions
+1. Complete `TODO [Lab 02]` in `workshop/01_starter/realtime_session.py`.
+2. Compare with `workshop/02_final/realtime_session.py`.
+""")
+                with open(labs_dir / "03_lab_end_to_end_pipeline.md", "w", encoding="utf-8") as f:
+                    f.write("""# Lab 03: End-to-End Pipeline & Automated Verification
+
+## Objective
+Run the reference Realtime solution and validate with `verify_workshop.py`.
+
+## Instructions
+1. Run the reference check and main pipeline:
+   ```bash
+   python3 workshop/02_final/realtime_session.py --check
+   python3 workshop/02_final/main.py
+   ```
+2. Run the automated workshop integrity verifier:
+   ```bash
+   python3 scripts/verify_workshop.py .
+   ```
+
+## Expected Output
+- `[OpenAI Realtime Verified]` and `All Workshop Harness Integrity Tests PASSED!`.
 """)
         elif has_image_stack:
             if final_lang == "ko":

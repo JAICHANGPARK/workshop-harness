@@ -333,12 +333,19 @@ def audit_compatibility(stack_str: str, target_dir: str = None):
             "risk": "Passing legacy sampling parameters (temperature, top_p, top_k) returns HTTP 400 in API 2026-10-21; dot-notation tags (e.g. claude-sonnet-5.5) return HTTP 404.",
             "fallback": "Use canonical hyphenated IDs (claude-fable-5-2, claude-opus-5-5, claude-sonnet-5-5, claude-haiku-5-5), Adaptive Thinking (thinking={'type': 'adaptive'}), and LiteLlm('anthropic/...') when routing via Google ADK."
         })
-    if any(k in stack for k in ["openai", "gpt", "openai-agents"]):
+    if any(k in stack for k in ["openai", "gpt", "openai-agents", "openai-realtime", "openai-live"]):
         issues.append({
-            "tool": "OpenAI Responses API & SDK v3 (openai >= 3.50.0)",
-            "target": "Retired o-Series Endpoints & Tier-1 Rate Limits",
-            "risk": "Legacy isolated o-series model endpoints (o1, o3, o4-mini) are retired; unverified orgs may hit RPM/TPM limits on flagship gpt-6-astra.",
-            "fallback": "Migrate to client.responses.create / client.responses.parse with gpt-6.1-sol or gpt-6.1-terra, tune reasoning={'effort': 'medium'}, and use LiteLlm('openai/...') for Google ADK integration."
+            "tool": "OpenAI Responses API & SDK v3 (openai >= 3.67.0, openai-agents >= 0.26.2)",
+            "target": "Dec 2026 Retirements, Tool Calling & Fine-Tuning Shutdown",
+            "risk": "Legacy isolated o-series (o1, o3, o4-mini), gpt-image-1.5/1-mini/chatgpt-image-latest, and self-serve fine-tuning (/v1/fine_tuning/jobs, shut down Dec 15, 2026) are retired; tool calling on gpt-6.2/gpt-6.3 requires Responses API; Flex processing is replaced by 2h/8h Background Completion Windows (30%/40% discount).",
+            "fallback": "Use client.responses.create / client.responses.parse with gpt-6.2-sol, gpt-6.3-astra, or gpt-6.1-terra, tune reasoning={'effort': 'medium'}, use gpt-image-2.6-sunburst/flare for images, and LiteLlm('openai/...') for Google ADK integration."
+        })
+    if any(k in stack for k in ["openai-realtime", "openai-live"]):
+        issues.append({
+            "tool": "OpenAI Realtime & GPT-Live-1.1 API (gpt-realtime-2.1 / gpt-live-1.1)",
+            "target": "All Attendee Laptops (Acoustic Echo Loop & Standby Configuration)",
+            "risk": "Open laptop speakers trigger server_vad self-interruption loops; unconfigured standby sessions keep billing during idle periods.",
+            "fallback": "Mandate earphones in RUNBOOK.md, enable standby={'enabled': True} on gpt-live-1.1 WebRTC sessions, and use realtime_session.py --check for offline verification."
         })
 
     if not issues:
@@ -428,7 +435,7 @@ def audit_persona_loop(topic: str, target_dir: str = None):
             if workhorse_display.startswith("claude-"):
                 sdk_display = "anthropic >= 2.8.0, @anthropic-ai/sdk >= 1.7.0"
             elif workhorse_display.startswith("gpt-"):
-                sdk_display = "openai >= 3.50.0, openai-agents >= 0.24.0"
+                sdk_display = "openai >= 3.67.0, openai-agents >= 0.26.2"
 
             # 2. Compute genuine readiness checks across all 4 personas
             metrics["has_eli5_guide"] = (target / "docs" / "eli5-concept-cheat-sheet.md").exists()

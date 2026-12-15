@@ -49,6 +49,8 @@ def get_stack_commands(
     is_flutter = any(k in stack_set for k in ["flutter", "dart", "genui", "a2ui"])
     is_android = any(k in stack_set for k in ["android", "compose", "jetpack"])
     has_image = any(k in stack_set for k in ["image-gen", "nano-banana", "image"])
+    has_openai_realtime = any(k in stack_set for k in ["openai-realtime", "openai-live"]) or default_cloud_model.startswith(("gpt-live-", "gpt-realtime-"))
+    has_openai_agents = "openai-agents" in stack_set and not is_adk
 
     if is_flutter:
         starter_cmd = "cd workshop/01_starter && flutter pub get && flutter run -d chrome"
@@ -85,11 +87,25 @@ def get_stack_commands(
         final_cmd = "python3 workshop/02_final/mcp_server.py --check && python3 workshop/02_final/main.py"
         checkpoint_cmd = "python3 workshop/02_final/mcp_server.py --transport streamable-http --port 8001"
         extra_cmds = ["python3 workshop/02_final/mcp_server.py --transport streamable-http --port 8001"]
+    elif has_openai_realtime:
+        starter_cmd = "python3 workshop/01_starter/realtime_session.py --check && python3 workshop/01_starter/main.py"
+        final_cmd = "python3 workshop/02_final/realtime_session.py --check && python3 workshop/02_final/main.py"
+        checkpoint_cmd = "python3 workshop/02_final/realtime_session.py --check"
+        extra_cmds = []
+    elif has_openai_agents:
+        starter_cmd = "python3 workshop/01_starter/openai_agent.py --check && python3 workshop/01_starter/main.py"
+        final_cmd = "python3 workshop/02_final/openai_agent.py --check && python3 workshop/02_final/main.py"
+        checkpoint_cmd = "python3 workshop/02_final/openai_agent.py --check"
+        extra_cmds = []
     elif has_image:
         starter_cmd = "python3 workshop/01_starter/image_studio.py --check && python3 workshop/01_starter/main.py"
         final_cmd = "python3 workshop/02_final/image_studio.py --check && python3 workshop/02_final/main.py"
-        checkpoint_cmd = "python3 workshop/02_final/image_studio.py --mode transparent --image-size 2K"
-        extra_cmds = ["python3 workshop/02_final/image_studio.py --mode layers --image-size 2K"]
+        if default_cloud_model.startswith("gpt-image-"):
+            checkpoint_cmd = "python3 workshop/02_final/image_studio.py --mode generate --size 1024x1024"
+            extra_cmds = ["python3 workshop/02_final/image_studio.py --mode svg"]
+        else:
+            checkpoint_cmd = "python3 workshop/02_final/image_studio.py --mode transparent --image-size 2K"
+            extra_cmds = ["python3 workshop/02_final/image_studio.py --mode layers --image-size 2K"]
     else:
         starter_cmd = "python3 workshop/01_starter/main.py"
         final_cmd = "python3 workshop/02_final/main.py"
@@ -130,7 +146,9 @@ def render_runbook(
     stack_list = [s.strip().lower() for s in (stack_str or "").split(",") if s.strip()]
     is_adk = any(k in stack_list for k in ["adk", "agents-cli", "google-adk", "google-agents-cli"])
     has_mcp = any(k in stack_list for k in ["mcp", "fastmcp"])
-    has_image = any(k in stack_list for k in ["image-gen", "nano-banana", "image"]) and not is_adk and not has_mcp
+    has_image = any(k in stack_list for k in ["image-gen", "nano-banana", "image"]) and not is_adk and not has_mcp and not default_cloud_model.startswith("gpt-image-")
+    has_openai_image = any(k in stack_list for k in ["image-gen", "image"]) and default_cloud_model.startswith("gpt-image-")
+    has_openai_realtime = any(k in stack_list for k in ["openai-realtime", "openai-live"]) or default_cloud_model.startswith(("gpt-live-", "gpt-realtime-"))
     cmds = get_stack_commands(stack_list, primary_api_key_env, default_cloud_model, default_local_model)
     resolved_event = event_name or "Hands-on AI Workshop"
     resolved_facilitator = facilitator or ("리드 진행자" if lang == "ko" else "Workshop Lead Facilitator")
@@ -151,7 +169,19 @@ def render_runbook(
                     f"- **TA**: 환경 체크 에러가 난 참가자를 1:1로 지원하고, 저사양/사내 보안 노트북 참가자는 Google Colab(`output/colab/workshop_starter.ipynb`) 또는 GitHub Codespaces(`.devcontainer/`)로 즉시 안내합니다."
                 )
             elif b["key"] == "lab1":
-                if has_image:
+                if has_openai_image:
+                    timeline_lines.append(
+                        f"### {r}: Lab 01 - OpenAI GPT-Image-2.6 설정 및 투명 배경 PNG 생성 ({b['minutes']}분)\n"
+                        f"- **Facilitator**: `workshop/01_starter/image_studio.py`에서 `client.images.generate` 설정을 라이브로 시연합니다.\n"
+                        f"- **TA**: `.env`의 `OPENAI_API_KEY` 또는 `image_studio.py --check` 오프라인 모드를 확인합니다."
+                    )
+                elif has_openai_realtime:
+                    timeline_lines.append(
+                        f"### {r}: Lab 01 - OpenAI Realtime / GPT-Live-1.1 세션 및 Standby 설정 ({b['minutes']}분)\n"
+                        f"- **Facilitator**: `workshop/01_starter/realtime_session.py`에서 `server_vad`와 `standby` 구성을 설명합니다.\n"
+                        f"- **TA**: 이어폰 착용 및 `realtime_session.py --check` 통과 여부를 확인합니다."
+                    )
+                elif has_image:
                     timeline_lines.append(
                         f"### {r}: Lab 01 - Nano Banana 3 `v1beta` 연결 및 투명 배경 PNG 생성 ({b['minutes']}분)\n"
                         f"- **Facilitator**: `workshop/01_starter/image_studio.py` 구조를 설명하고 `background=\"transparent\"` RGBA PNG 요청을 라이브로 시연합니다.\n"
@@ -164,7 +194,19 @@ def render_runbook(
                         f"- **TA**: `.env` 파일의 `{primary_api_key_env}` 입력 또는 로컬 Ollama(`ollama serve`, 포트 `11434`) 실행을 돕습니다."
                     )
             elif b["key"] == "lab2":
-                if has_image:
+                if has_openai_image:
+                    timeline_lines.append(
+                        f"### {r}: Lab 02 - 마크업 가이드 이미지 편집 (`client.images.edit`) ({b['minutes']}분)\n"
+                        f"- **Facilitator**: `prompt-pack/README.md`를 따라 `client.images.edit` 기반 부분 수정을 시연합니다.\n"
+                        f"- **TA**: Rate Limit 시 `gpt-image-2.6-flare` 또는 `--check` 폴백을 안내합니다."
+                    )
+                elif has_openai_realtime:
+                    timeline_lines.append(
+                        f"### {r}: Lab 02 - 실시간 음성 Tool Calling 및 추론 제어 ({b['minutes']}분)\n"
+                        f"- **Facilitator**: `lookup_service_slo` 툴 선언을 Realtime 세션에 연결해 시연합니다.\n"
+                        f"- **TA**: 지연 참가자는 `workshop/02_final/realtime_session.py`로 합류시킵니다."
+                    )
+                elif has_image:
                     timeline_lines.append(
                         f"### {r}: Lab 02 - `previous_interaction_id` 멀티턴 이미지 편집 및 해상도 제어 ({b['minutes']}분)\n"
                         f"- **Facilitator**: `prompt-pack/README.md` 체인을 따라 `previous_interaction_id` 기반 편집과 `aspect_ratio` / `1K-8K` 해상도 제어를 시연합니다.\n"
@@ -182,7 +224,19 @@ def render_runbook(
                     f"- **Facilitator / TA**: 진행이 늦어진 참가자의 환경을 복구하고 Lab 03 실행 준비를 확인합니다."
                 )
             elif b["key"] == "lab3":
-                if has_image:
+                if has_openai_image:
+                    timeline_lines.append(
+                        f"### {r}: Lab 03 - SVG · 애니메이션 GIF 생성 및 자동 검증 ({b['minutes']}분)\n"
+                        f"- **Facilitator**: `gpt-image-2.6-flare`로 SVG/GIF를 생성하고 `python3 scripts/verify_workshop.py .`를 실행합니다.\n"
+                        f"- **TA**: 최종 실행 결과를 확인하고 챌린지 과제를 안내합니다."
+                    )
+                elif has_openai_realtime:
+                    timeline_lines.append(
+                        f"### {r}: Lab 03 - End-to-End 음성 파이프라인 및 자동 검증 ({b['minutes']}분)\n"
+                        f"- **Facilitator**: `workshop/02_final/realtime_session.py --check` 및 `verify_workshop.py`를 실행합니다.\n"
+                        f"- **TA**: 참가자별 최종 검증 결과를 확인합니다."
+                    )
+                elif has_image:
                     timeline_lines.append(
                         f"### {r}: Lab 03 - 레이어 분해(Layer Decomposition) 및 자동 검증 ({b['minutes']}분)\n"
                         f"- **Facilitator**: `thinking_level=\"high\"`로 배경/전경 RGBA 레이어를 분리하고 SynthID·C2PA 및 `python3 scripts/verify_workshop.py .`를 실행합니다.\n"

@@ -60,6 +60,8 @@ def _resolve_stack_command(stack: list) -> str:
     is_flutter = any(k in stack_set for k in ["flutter", "dart", "genui", "a2ui"])
     is_android = any(k in stack_set for k in ["android", "compose", "jetpack"])
     has_image = any(k in stack_set for k in ["image-gen", "nano-banana", "image"])
+    has_openai_realtime = any(k in stack_set for k in ["openai-realtime", "openai-live"])
+    has_openai_agents = "openai-agents" in stack_set and not is_adk
 
     if is_flutter:
         return "cd workshop/01_starter && flutter run -d chrome"
@@ -75,6 +77,10 @@ def _resolve_stack_command(stack: list) -> str:
         return "python3 workshop/01_starter/main.py\n# or: cd workshop/02_final && adk web --port 8000"
     if has_mcp:
         return "python3 workshop/01_starter/mcp_server.py --check && python3 workshop/01_starter/main.py"
+    if has_openai_realtime:
+        return "python3 workshop/01_starter/realtime_session.py --check && python3 workshop/01_starter/main.py"
+    if has_openai_agents:
+        return "python3 workshop/01_starter/openai_agent.py --check && python3 workshop/01_starter/main.py"
     if has_image:
         return "python3 workshop/01_starter/image_studio.py --check && python3 workshop/01_starter/main.py"
     return "python3 workshop/01_starter/main.py"
@@ -238,23 +244,73 @@ def generate_slides(target_dir: str, output_dir: str = None, export_pdf: bool = 
     stack_set = {s.strip().lower() for s in (stack or []) if s.strip()}
     is_adk = any(k in stack_set for k in ["adk", "agents-cli", "google-adk", "google-agents-cli"])
     has_mcp = any(k in stack_set for k in ["mcp", "fastmcp"])
-    has_image = any(k in stack_set for k in ["image-gen", "nano-banana", "image"]) and not is_adk and not has_mcp
+    has_image = any(k in stack_set for k in ["image-gen", "nano-banana", "image"]) and not is_adk and not has_mcp and not cloud_model.startswith("gpt-image-")
+    has_openai_image = any(k in stack_set for k in ["image-gen", "image"]) and cloud_model.startswith("gpt-image-")
+    has_openai_realtime = any(k in stack_set for k in ["openai-realtime", "openai-live"]) or cloud_model.startswith(("gpt-live-", "gpt-realtime-"))
     if is_ko:
         key_labels = {
             "opening": "오프닝 및 개발 환경 점검",
-            "lab1": "Lab 01: Nano Banana 3 v1beta 연결 및 투명 배경 PNG 생성" if has_image else "Lab 01: 환경 설정 및 클라이언트 동작 확인",
-            "lab2": "Lab 02: previous_interaction_id 멀티턴 이미지 편집 및 해상도 제어" if has_image else "Lab 02: Structured Output 및 Tool Calling",
+            "lab1": (
+                "Lab 01: OpenAI GPT-Image-2.6 투명 배경 PNG 생성"
+                if has_openai_image
+                else "Lab 01: OpenAI Realtime / GPT-Live-1.1 세션 설정"
+                if has_openai_realtime
+                else "Lab 01: Nano Banana 3 v1beta 연결 및 투명 배경 PNG 생성"
+                if has_image
+                else "Lab 01: 환경 설정 및 클라이언트 동작 확인"
+            ),
+            "lab2": (
+                "Lab 02: 마크업 가이드 이미지 편집 (client.images.edit)"
+                if has_openai_image
+                else "Lab 02: 실시간 음성 Tool Calling 및 추론 제어"
+                if has_openai_realtime
+                else "Lab 02: previous_interaction_id 멀티턴 이미지 편집 및 해상도 제어"
+                if has_image
+                else "Lab 02: Structured Output 및 Tool Calling"
+            ),
             "break": "휴식 및 중간 환경 복구",
-            "lab3": "Lab 03: 레이어 분해(Layer Decomposition) 및 자동 검증" if has_image else "Lab 03: End-to-End 파이프라인 및 검증",
+            "lab3": (
+                "Lab 03: SVG · 애니메이션 GIF 및 자동 검증"
+                if has_openai_image
+                else "Lab 03: End-to-End 음성 파이프라인 및 자동 검증"
+                if has_openai_realtime
+                else "Lab 03: 레이어 분해(Layer Decomposition) 및 자동 검증"
+                if has_image
+                else "Lab 03: End-to-End 파이프라인 및 검증"
+            ),
             "qa": "Q&A, 핵심 정리 및 피드백 설문",
         }
     else:
         key_labels = {
             "opening": "Opening & Environment Verification",
-            "lab1": "Lab 01: Nano Banana 3 v1beta Setup & Transparent PNG" if has_image else "Lab 01: Environment Setup & Client Smoke Test",
-            "lab2": "Lab 02: Multi-Turn Editing (previous_interaction_id) & Resolution Control" if has_image else "Lab 02: Structured Outputs & Tool Integration",
+            "lab1": (
+                "Lab 01: OpenAI GPT-Image-2.6 Transparent PNG Generation"
+                if has_openai_image
+                else "Lab 01: OpenAI Realtime / GPT-Live-1.1 Session Setup"
+                if has_openai_realtime
+                else "Lab 01: Nano Banana 3 v1beta Setup & Transparent PNG"
+                if has_image
+                else "Lab 01: Environment Setup & Client Smoke Test"
+            ),
+            "lab2": (
+                "Lab 02: Markup-Guided Image Editing (client.images.edit)"
+                if has_openai_image
+                else "Lab 02: Realtime Tool Calling & Reasoning Control"
+                if has_openai_realtime
+                else "Lab 02: Multi-Turn Editing (previous_interaction_id) & Resolution Control"
+                if has_image
+                else "Lab 02: Structured Outputs & Tool Integration"
+            ),
             "break": "Break & Mid-Session Catch-Up",
-            "lab3": "Lab 03: Layer Decomposition & Automated Verification" if has_image else "Lab 03: End-to-End Pipeline & Verification",
+            "lab3": (
+                "Lab 03: SVG / Animated GIF Output & Verification"
+                if has_openai_image
+                else "Lab 03: End-to-End Voice Pipeline & Verification"
+                if has_openai_realtime
+                else "Lab 03: Layer Decomposition & Automated Verification"
+                if has_image
+                else "Lab 03: End-to-End Pipeline & Verification"
+            ),
             "qa": "Q&A, Wrap-Up & Feedback Survey",
         }
     agenda_items = [
