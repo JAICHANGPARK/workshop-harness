@@ -208,7 +208,7 @@ class TestWorkshopHarness(unittest.TestCase):
 
         openai_dir = harness_cli.init_workshop(
             name="openai-responses-lab",
-            topic="Structured Agents with OpenAI GPT-6.1 Sol",
+            topic="Structured Agents with OpenAI GPT-6.2 Sol",
             target_dir=str(self.temp_dir),
             stack_str="python,openai",
         )
@@ -217,7 +217,7 @@ class TestWorkshopHarness(unittest.TestCase):
         openai_final = (openai_dir / "workshop" / "02_final" / "main.py").read_text(encoding="utf-8")
         self.assertIn(f"openai>={harness_cli.DEFAULT_SDK_VERSIONS['python']['openai']}", openai_pyproject)
         self.assertIn("OPENAI_API_KEY", openai_env)
-        self.assertIn("gpt-6.1-sol", openai_final)
+        self.assertIn("gpt-6.2-sol", openai_final)
         self.assertTrue(harness_cli.export_colab(str(openai_dir)))
         self.assertTrue(harness_cli.test_workshop(str(openai_dir)))
 
@@ -241,8 +241,8 @@ class TestWorkshopHarness(unittest.TestCase):
         )
         ts_pkg = (ts_openai_dir / "workshop" / "02_final" / "package.json").read_text(encoding="utf-8")
         ts_agent = (ts_openai_dir / "workshop" / "02_final" / "src" / "agent.ts").read_text(encoding="utf-8")
-        self.assertIn('"openai": "^7.55.0"', ts_pkg)
-        self.assertIn("gpt-6.1-sol", ts_agent)
+        self.assertIn('"openai": "^7.74.0"', ts_pkg)
+        self.assertIn("gpt-6.2-sol", ts_agent)
         self.assertTrue(harness_cli.test_workshop(str(ts_openai_dir)))
 
     def test_09_natural_language_prompt_instant_generation(self):
@@ -258,11 +258,11 @@ class TestWorkshopHarness(unittest.TestCase):
         self.assertIn("claude", p_fable["stack"].split(","))
 
         p_openai = harness_cli.parse_natural_prompt("OpenAI GPT 최신 모델로 구조화 출력 핸즈온 랩 만들어줘")
-        self.assertEqual(p_openai["model"], "gpt-6.1-sol")
+        self.assertEqual(p_openai["model"], "gpt-6.2-sol")
         self.assertIn("openai", p_openai["stack"].split(","))
 
         p_legacy = harness_cli.parse_natural_prompt("gpt-4o로 데이터 분석 에이전트 만들어줘")
-        self.assertEqual(p_legacy["model"], "gpt-6.1-sol")
+        self.assertEqual(p_legacy["model"], "gpt-6.2-sol")
         self.assertIn("openai", p_legacy["stack"].split(","))
 
         p_adk_claude = harness_cli.parse_natural_prompt("Google ADK랑 Claude로 멀티 에이전트 실습 만들어줘")
@@ -728,7 +728,7 @@ class TestWorkshopHarness(unittest.TestCase):
         self.assertEqual(snap["source"], "snapshot")
         self.assertEqual(snap["versions"]["python"]["google-genai"], "3.8.0")
         self.assertEqual(snap["versions"]["python"]["anthropic"], "2.17.0")
-        self.assertEqual(snap["versions"]["python"]["openai"], "3.63.0")
+        self.assertEqual(snap["versions"]["python"]["openai"], "3.67.0")
         self.assertEqual(snap["versions"]["npm"]["@google/genai"], "3.6.1")
         self.assertEqual(snap["versions"]["npm"]["@google/adk"], "2.5.0")
         self.assertEqual(snap["versions"]["pub"]["genui"], "0.10.0")
@@ -753,7 +753,7 @@ class TestWorkshopHarness(unittest.TestCase):
             self.assertEqual(live_res["source"], "live")
             self.assertEqual(live_res["versions"]["python"]["google-genai"], "3.9.0")
             self.assertEqual(live_res["versions"]["python"]["anthropic"], "2.17.0")
-            self.assertEqual(live_res["versions"]["python"]["openai"], "3.63.0")
+            self.assertEqual(live_res["versions"]["python"]["openai"], "3.67.0")
         vmod._LIVE_VERSION_CACHE.clear()
 
         # 3. Verify updated multi-ecosystem scaffolding (Android, Flutter, TypeScript, Go, Java, Kotlin)
@@ -1015,6 +1015,90 @@ class TestWorkshopHarness(unittest.TestCase):
         self.assertTrue((full_dir / "output" / "open-codelabs" / "codelab.yaml").exists())
         self.assertTrue(harness_cli.doctor_workshop(str(full_dir)))
         self.assertTrue(harness_cli.test_workshop(str(full_dir)))
+
+    def test_23_openai_dec2026_models_image_realtime_and_agents_sdk(self):
+        """Verify Dec 2026 OpenAI lineup routing, gpt-image-2.6 isolation, Realtime/Live, and Agents SDK scaffolding."""
+        # 1. Natural language prompt routing for new OpenAI models & tracks
+        r_astra = harness_cli.parse_natural_prompt("OpenAI GPT-6.3 Astra로 심층 코딩 워크숍 만들어줘")
+        self.assertEqual(r_astra["model"], "gpt-6.3-astra")
+        self.assertIn("openai", r_astra["stack"].split(","))
+
+        r_live = harness_cli.parse_natural_prompt("OpenAI GPT-Live 1.1 실시간 음성 에이전트 워크숍 만들어줘")
+        self.assertEqual(r_live["model"], "gpt-live-1.1")
+        self.assertIn("openai-realtime", r_live["stack"].split(","))
+        self.assertNotIn("gemini-live", r_live["stack"].split(","))
+
+        r_rt_tr = harness_cli.parse_natural_prompt("OpenAI GPT-Realtime 2.1로 실시간 통역 실습 만들어줘")
+        self.assertEqual(r_rt_tr["model"], "gpt-realtime-translate")
+        self.assertIn("openai-realtime", r_rt_tr["stack"].split(","))
+
+        r_img = harness_cli.parse_natural_prompt("OpenAI GPT-Image-2.6 Sunburst로 이미지 생성 워크숍 만들어줘")
+        self.assertEqual(r_img["model"], "gpt-image-2.6-sunburst")
+        self.assertIn("image-gen", r_img["stack"].split(","))
+
+        r_agents = harness_cli.parse_natural_prompt("OpenAI Agents SDK로 멀티 에이전트 워크숍 만들어줘")
+        self.assertEqual(r_agents["model"], "gpt-6.2-sol")
+        self.assertIn("openai-agents", r_agents["stack"].split(","))
+
+        r_hc = harness_cli.parse_natural_prompt("OpenAI GPT-6.3 Astra Healthcare 의료 검색 실습 만들어줘")
+        self.assertEqual(r_hc["model"], "gpt-6.3-astra-healthcare")
+
+        # 2. Verify OpenAI gpt-image-2.6-sunburst scaffolding is isolated from Gemini Nano Banana 3
+        oa_img_dir = harness_cli.init_workshop(
+            name="openai-image-26-lab",
+            topic="OpenAI GPT-Image-2.6 Sunburst 이미지 생성 및 SVG 편집 실습",
+            target_dir=str(self.temp_dir),
+            stack_str="python,openai,image-gen",
+            model_name="gpt-image-2.6-sunburst",
+        )
+        oa_starter_img = (oa_img_dir / "workshop" / "01_starter" / "image_studio.py").read_text(encoding="utf-8")
+        oa_final_img = (oa_img_dir / "workshop" / "02_final" / "image_studio.py").read_text(encoding="utf-8")
+        for text in (oa_starter_img, oa_final_img):
+            self.assertIn("OPENAI_API_KEY", text)
+            self.assertIn("gpt-image-2.6-sunburst", text)
+            self.assertIn("images.generate", text)
+            self.assertNotIn("GEMINI_API_KEY", text)
+            self.assertNotIn("gemini-nano-banana-3", text)
+
+        oa_prompt_pack = (oa_img_dir / "prompt-pack" / "README.md").read_text(encoding="utf-8")
+        oa_runbook = (oa_img_dir / "RUNBOOK.md").read_text(encoding="utf-8")
+        self.assertIn("gpt-image-2.6-sunburst", oa_prompt_pack)
+        self.assertIn("GPT-Image-2.6", oa_runbook)
+        self.assertNotIn("Nano Banana 3", oa_runbook)
+        self.assertTrue(harness_cli.test_workshop(str(oa_img_dir)))
+
+        # 3. Verify OpenAI Realtime (gpt-live-1.1) & OpenAI Agents SDK (openai-agents) scaffolding
+        rt_dir = harness_cli.init_workshop(
+            name="openai-live-lab",
+            topic="OpenAI GPT-Live 1.1 실시간 음성 에이전트 실습",
+            target_dir=str(self.temp_dir),
+            stack_str="python,openai,openai-realtime",
+            model_name="gpt-live-1.1",
+        )
+        self.assertTrue((rt_dir / "workshop" / "01_starter" / "realtime_session.py").exists())
+        self.assertTrue((rt_dir / "workshop" / "02_final" / "realtime_session.py").exists())
+        self.assertFalse((rt_dir / "workshop" / "01_starter" / "live_session.py").exists())
+        self.assertTrue(harness_cli.test_workshop(str(rt_dir)))
+
+        agents_dir = harness_cli.init_workshop(
+            name="openai-agents-sdk-lab",
+            topic="OpenAI Agents SDK 멀티 에이전트 핸드오프 실습",
+            target_dir=str(self.temp_dir),
+            stack_str="python,openai,openai-agents",
+            model_name="gpt-6.2-sol",
+        )
+        oa_agent_final = (agents_dir / "workshop" / "02_final" / "openai_agent.py").read_text(encoding="utf-8")
+        self.assertIn("handoffs=[specialist_agent]", oa_agent_final)
+        self.assertTrue(harness_cli.test_workshop(str(agents_dir)))
+
+        # 4. Verify retired Dec 2026 OpenAI model audit & auto-upgrade
+        legacy_file = self.temp_dir / "legacy_openai.py"
+        legacy_file.write_text('IMG = "gpt-image-1.5"\nOLD = "gpt-5.6-sol"\n', encoding="utf-8")
+        self.assertFalse(harness_cli.audit_models(str(self.temp_dir), fix=False))
+        self.assertTrue(harness_cli.audit_models(str(self.temp_dir), fix=True))
+        fixed_legacy = legacy_file.read_text(encoding="utf-8")
+        self.assertIn("gpt-image-2.6-sunburst", fixed_legacy)
+        self.assertIn("gpt-6.2-sol", fixed_legacy)
 
 
 if __name__ == "__main__":

@@ -22,7 +22,7 @@ This repository provides seamless integration for all AI Coding Agents including
 >
 > 1. **🌐 Mandatory Autonomous Pre-Flight Web Search (`workshop-web-researcher`)**:
 >    - **NEVER rely solely on LLM internal parametric training data** when generating workshop curriculum, code samples, Colab notebooks, or setup guides. Parametric weights contain outdated/deprecated APIs and retired model tags.
->    - **You MUST AUTONOMOUSLY execute live web searches (`search_web` / web search)** BEFORE writing any code or documentation to verify the newest SDK syntax (e.g. `google-genai >= 3.8.0` SDK, `@google/genai >= 3.6.1`, `anthropic >= 2.17.0`, `@anthropic-ai/sdk >= 1.7.0`, `openai >= 3.63.0` Responses API, `google-adk >= 2.14.0`, `litellm >= 1.84.0`, `google-agents-cli >= 1.4.1`, `com.google.genai:google-genai-kotlin:2.3.0`, `compose-bom:2026.11.01`, `genui >= 0.10.0`, `firebase_ai`, `a2ui_flutter`), current model tags (e.g. `gemini-4-carbon`, `gemini-4-neon`, `gemini-4-hydrogen`, `gemini-4-argon`, `gemini-3.8-flash`, `gemini-4-live`, `gemini-4-live-translate`, `gemini-nano-banana-3`, `gemini-nano-banana-2.1`, `gemini-omni-1.2-flash`, `claude-fable-5-2`, `claude-opus-5-5`, `claude-sonnet-5-5`, `claude-haiku-5-5`, `gpt-6-astra`, `gpt-6.1-sol`, `gpt-6.1-terra`, `gpt-6-luna`, `gemma4:e4b`, `gemma4:12b`, `gemma4:26b`, `embeddinggemma-2`, `translategemma`, `functiongemma`, `medgemma1.5`, `qwen3.6`), and breaking changes.
+>    - **You MUST AUTONOMOUSLY execute live web searches (`search_web` / web search)** BEFORE writing any code or documentation to verify the newest SDK syntax (e.g. `google-genai >= 3.8.0` SDK, `@google/genai >= 3.6.1`, `anthropic >= 2.17.0`, `@anthropic-ai/sdk >= 1.7.0`, `openai >= 3.67.0` Responses API, `openai-agents >= 0.26.2`, `google-adk >= 2.14.0`, `litellm >= 1.84.0`, `google-agents-cli >= 1.4.1`, `com.google.genai:google-genai-kotlin:2.3.0`, `compose-bom:2026.11.01`, `genui >= 0.10.0`, `firebase_ai`, `a2ui_flutter`), current model tags (e.g. `gemini-4-carbon`, `gemini-4-neon`, `gemini-4-hydrogen`, `gemini-4-argon`, `gemini-3.8-flash`, `gemini-4-live`, `gemini-4-live-translate`, `gemini-nano-banana-3`, `gemini-nano-banana-2.1`, `gemini-omni-1.2-flash`, `claude-fable-5-2`, `claude-opus-5-5`, `claude-sonnet-5-5`, `claude-haiku-5-5`, `gpt-6.3-astra`, `gpt-6.2-sol`, `gpt-6.1-terra`, `gpt-6-luna`, `gpt-live-1.1`, `gpt-realtime-2.1`, `gpt-image-2.6-sunburst`, `gemma4:e4b`, `gemma4:12b`, `gemma4:26b`, `embeddinggemma-2`, `translategemma`, `functiongemma`, `medgemma1.5`, `qwen3.6`), and breaking changes.
 >
 > 2. **🌍 Real-World Developer Language & Anti-Translationese Rule (실무 개발자 용어/문법 사용 & 영문 직역·번역투 절대 금지)**:
 >    - **English (EN)**: Write in clear, idiomatic, direct technical English.
@@ -77,7 +77,7 @@ This repository provides seamless integration for all AI Coding Agents including
 ## ⚡ Quick Agent Commands & Workflows (Under-the-Hood)
 
 ### 1. Zero-Config Natural Language Prompt Generation (Recommended)
-Pass any natural language prompt (KO/EN/JA/ZH) to auto-infer `name`, `topic`, `stack`, and the latest 2026 `model` (`gemini-4-hydrogen`, `gemini-4-carbon`, `claude-sonnet-5-5`, `claude-fable-5-2`, `gpt-6.1-sol`, `gpt-6-astra`) and execute the full 9-step orchestration pipeline:
+Pass any natural language prompt (KO/EN/JA/ZH) to auto-infer `name`, `topic`, `stack`, and the latest 2026 `model` (`gemini-4-hydrogen`, `gemini-4-carbon`, `claude-sonnet-5-5`, `claude-fable-5-2`, `gpt-6.2-sol`, `gpt-6.3-astra`) and execute the full 9-step orchestration pipeline:
 ```bash
 python3 harness_cli.py prompt "Claude 최신 모델로 1시간짜리 멀티 에이전트 RAG 워크숍 만들어줘"
 python3 harness_cli.py prompt "OpenAI GPT로 Structured Output 핸즈온 실습 만들어줘"
@@ -105,10 +105,10 @@ python3 harness_cli.py init --name "adk-agents-cli-lab" --topic "Multi-Agent ADL
 ```
 
 ### 3b. Anthropic Claude & OpenAI Multi-Provider Workshop Initialization
-Scaffold workshops powered by Anthropic Claude (`claude-sonnet-5-5`, `claude-opus-5-5`, `claude-fable-5-2`), OpenAI (`gpt-6.1-sol`, `gpt-6-astra`, `gpt-6.1-terra`), or Google ADK via `LiteLlm`:
+Scaffold workshops powered by Anthropic Claude (`claude-sonnet-5-5`, `claude-opus-5-5`, `claude-fable-5-2`), OpenAI (`gpt-6.2-sol`, `gpt-6.3-astra`, `gpt-6.1-terra`, `gpt-live-1.1`, `gpt-realtime-2.1`, `gpt-image-2.6-sunburst`), or Google ADK via `LiteLlm`:
 ```bash
 python3 harness_cli.py init --name "claude-agent-lab" --topic "Agentic Workflows with Claude Sonnet 5.5" --stack "python,claude" --model "claude-sonnet-5-5"
-python3 harness_cli.py init --name "openai-responses-lab" --topic "Structured Agents with OpenAI GPT-6.1 Sol" --stack "python,openai" --model "gpt-6.1-sol"
+python3 harness_cli.py init --name "openai-responses-lab" --topic "Structured Agents with OpenAI GPT-6.2 Sol" --stack "python,openai" --model "gpt-6.2-sol"
 python3 harness_cli.py init --name "adk-claude-lab" --topic "Multi-Provider ADK Agents with LiteLlm" --stack "python,adk,claude" --model "claude-sonnet-5-5"
 ```
 

@@ -17,7 +17,8 @@ Guides facilitators and AI coding agents in scaffolding end-to-end image generat
 | **`gemini-nano-banana-3`** | Flagship Image Generation & Editing (Default) | `client.interactions.create` (`v1beta`) | Native RGBA alpha transparency (`background="transparent"`), multi-turn editing (`previous_interaction_id`), pixel-registered Layer Decomposition (`thinking_level="high"`), `1K`/`2K`/`4K`/`8K` |
 | **`gemini-nano-banana-2.1`** | Stable Production / High-Efficiency Fallback | `client.interactions.create` / `generate_content` | Fast generation, conversational editing (up to 14 reference images), `1K`/`2K`/`4K` |
 | **`gemini-3.1-flash-lite-image`** | Ultra-Low-Latency / High-Volume | `client.models.generate_content` | High-throughput image generation at lowest latency |
-| **`gpt-image-2.6-sunburst`** | OpenAI Image Alternative | `v1/images/generations` | SVG and animated GIF image generation/editing |
+| **`gpt-image-2.6-sunburst`** | OpenAI Image Flagship (`OPENAI_API_KEY`) | `client.images.generate` / `client.images.edit` | High-detail PNG, SVG vector, animated GIF, and markup-guided editing (`openai >= 3.67.0`) |
+| **`gpt-image-2.6-flare`** | OpenAI Image Fast Iteration | `client.images.generate` / `client.images.edit` | Low-latency SVG/GIF/PNG iteration (supersedes retired `gpt-image-1.5` / `chatgpt-image-latest`) |
 
 ### Required Client Configuration (`google-genai >= 3.8.0`, `pillow >= 11.1.0`)
 ```python
