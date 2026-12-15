@@ -42,8 +42,10 @@ def _resolve_provider_config(stack: list, model_name: str = None) -> dict:
         or model_lower.startswith("claude-")
     )
     wants_openai = (
-        any(k in stack for k in ["openai", "gpt", "openai-agents"])
+        any(k in stack for k in ["openai", "gpt", "openai-agents", "openai-realtime", "openai-live"])
         or model_lower.startswith("gpt-")
+        or model_lower.startswith("text-embedding-3-")
+        or model_lower.startswith("omni-moderation-")
     )
     wants_adk = any(k in stack for k in ["adk", "agents-cli", "google-adk", "google-agents-cli"])
     wants_gemini = (
@@ -182,8 +184,10 @@ def parse_natural_prompt(prompt: str) -> dict:
     has_openai = (
         explicit_provider == "openai-gpt"
         or (detected_model or "").startswith("gpt-")
-        or _has_ascii_kw("openai|chatgpt|gpt|astra|terra|luna|sunburst")
-        or any(k in lower for k in ["오픈ai", "오픈에이아이", "챗gpt", "챗지피티", "지피티", "아스트라", "테라", "루나"])
+        or (detected_model or "").startswith("text-embedding-3-")
+        or (detected_model or "").startswith("omni-moderation-")
+        or _has_ascii_kw("openai|chatgpt|gpt|astra|terra|luna|sunburst|flare|rosalind|gpt-live|gpt-realtime|gpt-oss")
+        or any(k in lower for k in ["오픈ai", "오픈에이아이", "챗gpt", "챗지피티", "지피티", "아스트라", "테라", "루나", "솔", "리얼타임", "오픈에이아이 에이전트"])
     )
     has_image_gen = (
         (detected_model or "") in {
@@ -263,8 +267,44 @@ def parse_natural_prompt(prompt: str) -> dict:
             else:
                 detected_model = MODEL_REGISTRY["anthropic-claude"]["default_workhorse"]
         elif has_openai:
-            if _has_ascii_kw("astra") or "아스트라" in lower:
-                detected_model = MODEL_REGISTRY["openai-gpt"]["flagship_reasoning"]
+            if "healthcare" in lower or "의료" in lower or "헬스케어" in lower:
+                if _has_ascii_kw("luna") or "루나" in lower:
+                    detected_model = MODEL_REGISTRY["openai-gpt"]["healthcare_luna"]
+                elif _has_ascii_kw("terra") or "테라" in lower:
+                    detected_model = MODEL_REGISTRY["openai-gpt"]["healthcare_terra"]
+                else:
+                    detected_model = MODEL_REGISTRY["openai-gpt"]["healthcare_flagship"]
+            elif _has_ascii_kw("gpt-live") or ("live" in lower and "realtime" not in lower) or "라이브" in lower:
+                detected_model = (
+                    MODEL_REGISTRY["openai-gpt"]["live_transcribe"]
+                    if ("transcribe" in lower or "전사" in lower)
+                    else MODEL_REGISTRY["openai-gpt"]["live_voice"]
+                )
+            elif _has_ascii_kw("realtime") or "리얼타임" in lower or "실시간 음성" in lower or "실시간 통역" in lower:
+                if any(k in lower for k in ["translate", "번역", "통역"]):
+                    detected_model = MODEL_REGISTRY["openai-gpt"]["realtime_translate"]
+                elif _has_ascii_kw("mini") or "미니" in lower:
+                    detected_model = MODEL_REGISTRY["openai-gpt"]["realtime_mini"]
+                elif any(k in lower for k in ["whisper", "transcribe", "전사"]):
+                    detected_model = MODEL_REGISTRY["openai-gpt"]["realtime_whisper"]
+                else:
+                    detected_model = MODEL_REGISTRY["openai-gpt"]["realtime_reasoning"]
+            elif _has_ascii_kw("gpt-oss") or "오픈웨이트" in lower:
+                detected_model = (
+                    MODEL_REGISTRY["openai-gpt"]["open_weight_medium"]
+                    if "20b" in lower
+                    else MODEL_REGISTRY["openai-gpt"]["open_weight_large"]
+                )
+            elif _has_ascii_kw("cyber") or "보안" in lower:
+                detected_model = MODEL_REGISTRY["openai-gpt"]["cybersecurity"]
+            elif _has_ascii_kw("rosalind"):
+                detected_model = MODEL_REGISTRY["openai-gpt"]["life_sciences"]
+            elif _has_ascii_kw("astra") or "아스트라" in lower:
+                detected_model = (
+                    MODEL_REGISTRY["openai-gpt"]["prev_flagship"]
+                    if "6.2" in lower
+                    else MODEL_REGISTRY["openai-gpt"]["flagship_reasoning"]
+                )
             elif _has_ascii_kw("terra") or "테라" in lower or "computer use" in lower:
                 detected_model = MODEL_REGISTRY["openai-gpt"]["multimodal_computer_use"]
             elif _has_ascii_kw("luna") or "루나" in lower:
@@ -386,8 +426,25 @@ def parse_natural_prompt(prompt: str) -> dict:
                 stack_items.append("claude-agent-sdk")
         if has_openai:
             stack_items.append("openai")
-            if "openai-agents" in lower:
+            if (
+                "openai-agents" in lower
+                or "agents sdk" in lower
+                or "에이전트 sdk" in lower
+                or any(k in lower for k in ["multi-agent", "멀티 에이전트", "멀티에이전트"])
+            ) and not is_adk:
                 stack_items.append("openai-agents")
+            if (
+                (detected_model or "") in {
+                    "gpt-live-1.1",
+                    "gpt-live-transcribe",
+                    "gpt-realtime-2.1",
+                    "gpt-realtime-2.1-mini",
+                    "gpt-realtime-translate",
+                    "gpt-realtime-whisper",
+                }
+                or any(k in lower for k in ["realtime", "리얼타임", "gpt-live", "실시간 음성", "실시간 통역"])
+            ):
+                stack_items.append("openai-realtime")
         if has_gemini and not is_adk and not has_claude and not has_openai:
             stack_items.append("gemini")
 
@@ -403,8 +460,11 @@ def parse_natural_prompt(prompt: str) -> dict:
     if "mlx" in lower:
         stack_items.append("mlx")
     if (
-        (detected_model or "") in {"gemini-4-live", "gemini-4-live-translate"}
-        or any(k in lower for k in ["live api", "라이브 api", "gemini-live", "gemini 4 live", "gemini-4-live", "실시간 음성", "실시간 통역"])
+        (
+            (detected_model or "") in {"gemini-4-live", "gemini-4-live-translate"}
+            or any(k in lower for k in ["live api", "라이브 api", "gemini-live", "gemini 4 live", "gemini-4-live", "실시간 음성", "실시간 통역"])
+        )
+        and not (has_openai and not has_gemini)
     ):
         stack_items.append("gemini-live")
     has_mcp = (
@@ -498,8 +558,14 @@ def parse_natural_prompt(prompt: str) -> dict:
         slug_parts.append("mcp")
     if "gemini-live" in seen_stack:
         slug_parts.append("live")
+    if "openai-realtime" in seen_stack:
+        slug_parts.append("realtime")
+    if "openai-agents" in seen_stack:
+        slug_parts.append("agents")
     if "image-gen" in seen_stack:
-        if detected_model == "gemini-nano-banana-3":
+        if has_openai and not has_gemini:
+            slug_parts.append("gptimage26")
+        elif detected_model == "gemini-nano-banana-3":
             slug_parts.append("nanobanana3")
         elif "nano-banana" in (detected_model or ""):
             slug_parts.append("nanobanana")
@@ -514,6 +580,7 @@ def parse_natural_prompt(prompt: str) -> dict:
         "medgemma", "shieldgemma", "google", "adk", "mcp", "fastmcp", "live", "flutter", "android", "genui", "a2ui",
         "sonnet", "opus", "fable", "haiku", "sol", "astra", "terra", "luna", "carbon", "neon", "hydrogen", "argon",
         "nano", "banana", "nanobanana", "image", "images", "generation", "editing", "png", "transparent", "layer", "layers",
+        "realtime", "sunburst", "flare", "cyber", "rosalind",
     }
     ascii_tokens = re.findall(r"[a-zA-Z][a-zA-Z0-9]{2,}", lower)
     extra_added = 0
