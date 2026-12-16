@@ -347,6 +347,13 @@ def audit_compatibility(stack_str: str, target_dir: str = None):
             "risk": "Open laptop speakers trigger server_vad self-interruption loops; unconfigured standby sessions keep billing during idle periods.",
             "fallback": "Mandate earphones in RUNBOOK.md, enable standby={'enabled': True} on gpt-live-1.1 WebRTC sessions, and use realtime_session.py --check for offline verification."
         })
+    if any(k in stack for k in ["antigravity", "agy-cli", "antigravity-sdk"]):
+        issues.append({
+            "tool": "Google Antigravity App / agy CLI & google-antigravity SDK",
+            "target": "Corporate Proxies, Plan/Quota Differences & Python 3.10+ Wheel",
+            "risk": "Corporate firewalls can block https://antigravity.google/cli/install.sh (.ps1/.cmd); Gemini 4 Neon/Carbon/Orchestrator require paid tiers and /credits is personal Google One only (Workspace credits use gemini.admin.google.com); google-antigravity ships compiled platform wheels requiring Python 3.10+.",
+            "fallback": "Default workshop labs to gemini-4-hydrogen (available across all plans including Free & Workspace Starter Quota), verify offline with antigravity_agent.py --check, and use Antigravity desktop App or GitHub Codespaces if CLI install is blocked."
+        })
 
     if not issues:
         print("✅ No critical architecture mismatch detected for the given tech stack.")

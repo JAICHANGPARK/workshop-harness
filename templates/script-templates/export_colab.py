@@ -175,6 +175,8 @@ def export_to_colab(target_dir: str, output_dir: str = None, repo_name: str = No
     solution_mcp_file = target / "workshop" / "02_final" / "mcp_server.py"
     starter_image_file = target / "workshop" / "01_starter" / "image_studio.py"
     solution_image_file = target / "workshop" / "02_final" / "image_studio.py"
+    starter_ag_file = target / "workshop" / "01_starter" / "antigravity_agent.py"
+    solution_ag_file = target / "workshop" / "02_final" / "antigravity_agent.py"
 
     starter_code = starter_code_file.read_text(encoding="utf-8") if starter_code_file.exists() else "# Starter code placeholder\nprint('Starting workshop...')"
     solution_code = solution_code_file.read_text(encoding="utf-8") if solution_code_file.exists() else "# Solution code placeholder\nprint('Completed workshop!')"
@@ -184,6 +186,8 @@ def export_to_colab(target_dir: str, output_dir: str = None, repo_name: str = No
     solution_mcp_code = solution_mcp_file.read_text(encoding="utf-8") if solution_mcp_file.exists() else None
     starter_image_code = starter_image_file.read_text(encoding="utf-8") if starter_image_file.exists() else None
     solution_image_code = solution_image_file.read_text(encoding="utf-8") if solution_image_file.exists() else None
+    starter_ag_code = starter_ag_file.read_text(encoding="utf-8") if starter_ag_file.exists() else None
+    solution_ag_code = solution_ag_file.read_text(encoding="utf-8") if solution_ag_file.exists() else None
 
     stack_set = {s.strip().lower() for s in stack}
     is_non_python_native = any(
@@ -237,6 +241,8 @@ def export_to_colab(target_dir: str, output_dir: str = None, repo_name: str = No
         pip_list.append("mcp[cli]")
     if solution_image_code is not None or ("image-gen" in stack_set) or ("pillow" in pyproject_text):
         pip_list.append("pillow")
+    if "google-antigravity" in pyproject_text or "antigravity-sdk" in stack_set:
+        pip_list.append("google-antigravity")
     pip_list.extend(["pydantic", "requests"])
     # Deduplicate while preserving order
     pip_list = list(dict.fromkeys(pip_list))
@@ -334,6 +340,8 @@ for _key_name in {secret_keys_repr}:
                 starter_cells.append(create_notebook_cell("code", starter_mcp_code))
             elif starter_image_code and not starter_agent_code:
                 starter_cells.append(create_notebook_cell("code", starter_image_code))
+            elif starter_ag_code and not starter_agent_code:
+                starter_cells.append(create_notebook_cell("code", starter_ag_code))
             else:
                 starter_cells.append(create_notebook_cell("code", starter_code))
         elif idx == 2:
@@ -404,6 +412,8 @@ for _key_name in {secret_keys_repr}:
                 solution_cells.append(create_notebook_cell("code", solution_mcp_code))
             elif solution_image_code and not solution_agent_code:
                 solution_cells.append(create_notebook_cell("code", solution_image_code))
+            elif solution_ag_code and not solution_agent_code:
+                solution_cells.append(create_notebook_cell("code", solution_ag_code))
             else:
                 solution_cells.append(create_notebook_cell("code", solution_code))
         elif idx == 2:

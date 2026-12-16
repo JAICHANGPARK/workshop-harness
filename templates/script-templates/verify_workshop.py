@@ -245,6 +245,17 @@ def test_code_execution(target_dir: Path):
                 print(f"❌ workshop/{stage}/openai_agent.py --check: FAILED ({res.stderr.strip()})")
                 passed = False
 
+    # Verify Antigravity CLI / SDK modules if present
+    for stage in ["01_starter", "02_final"]:
+        ag_py = target_dir / "workshop" / stage / "antigravity_agent.py"
+        if ag_py.exists():
+            res = subprocess.run([sys.executable, str(ag_py), "--check"], capture_output=True, text=True)
+            if res.returncode == 0:
+                print(f"✅ workshop/{stage}/antigravity_agent.py --check: PASSED")
+            else:
+                print(f"❌ workshop/{stage}/antigravity_agent.py --check: FAILED ({res.stderr.strip()})")
+                passed = False
+
     # Verify ADK agent.py modules if present
     for stage in ["01_starter", "02_final"]:
         agent_py = target_dir / "workshop" / stage / "agent.py"

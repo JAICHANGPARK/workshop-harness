@@ -49,8 +49,10 @@ def get_stack_commands(
     is_flutter = any(k in stack_set for k in ["flutter", "dart", "genui", "a2ui"])
     is_android = any(k in stack_set for k in ["android", "compose", "jetpack"])
     has_image = any(k in stack_set for k in ["image-gen", "nano-banana", "image"])
+    has_antigravity = any(k in stack_set for k in ["antigravity", "agy-cli", "antigravity-sdk"])
     has_openai_realtime = any(k in stack_set for k in ["openai-realtime", "openai-live"]) or default_cloud_model.startswith(("gpt-live-", "gpt-realtime-"))
     has_openai_agents = "openai-agents" in stack_set and not is_adk
+    has_antigravity = any(k in stack_set for k in ["antigravity", "agy-cli", "antigravity-sdk"]) and not is_adk and not has_mcp
 
     if is_flutter:
         starter_cmd = "cd workshop/01_starter && flutter pub get && flutter run -d chrome"
@@ -106,6 +108,11 @@ def get_stack_commands(
         else:
             checkpoint_cmd = "python3 workshop/02_final/image_studio.py --mode transparent --image-size 2K"
             extra_cmds = ["python3 workshop/02_final/image_studio.py --mode layers --image-size 2K"]
+    elif has_antigravity:
+        starter_cmd = "python3 workshop/01_starter/antigravity_agent.py --check && python3 workshop/01_starter/main.py"
+        final_cmd = "python3 workshop/02_final/antigravity_agent.py --check && python3 workshop/02_final/main.py"
+        checkpoint_cmd = "agy --version && python3 workshop/02_final/antigravity_agent.py --check"
+        extra_cmds = ["agy mcp"]
     else:
         starter_cmd = "python3 workshop/01_starter/main.py"
         final_cmd = "python3 workshop/02_final/main.py"
@@ -149,6 +156,7 @@ def render_runbook(
     has_image = any(k in stack_list for k in ["image-gen", "nano-banana", "image"]) and not is_adk and not has_mcp and not default_cloud_model.startswith("gpt-image-")
     has_openai_image = any(k in stack_list for k in ["image-gen", "image"]) and default_cloud_model.startswith("gpt-image-")
     has_openai_realtime = any(k in stack_list for k in ["openai-realtime", "openai-live"]) or default_cloud_model.startswith(("gpt-live-", "gpt-realtime-"))
+    has_antigravity = any(k in stack_list for k in ["antigravity", "agy-cli", "antigravity-sdk"]) and not is_adk and not has_mcp and not has_image and not has_openai_image and not has_openai_realtime
     cmds = get_stack_commands(stack_list, primary_api_key_env, default_cloud_model, default_local_model)
     resolved_event = event_name or "Hands-on AI Workshop"
     resolved_facilitator = facilitator or ("리드 진행자" if lang == "ko" else "Workshop Lead Facilitator")
@@ -187,6 +195,12 @@ def render_runbook(
                         f"- **Facilitator**: `workshop/01_starter/image_studio.py` 구조를 설명하고 `background=\"transparent\"` RGBA PNG 요청을 라이브로 시연합니다.\n"
                         f"- **TA**: `.env`의 `{primary_api_key_env}`(유료 티어 권장) 또는 `image_studio.py --check` 오프라인 모드를 확인합니다."
                     )
+                elif has_antigravity:
+                    timeline_lines.append(
+                        f"### {r}: Lab 01 - `agy` CLI 워크플로(`/plan`, `/grill-me`, `/diff`) 및 `GEMINI.md` ({b['minutes']}분)\n"
+                        f"- **Facilitator**: `agy --version`, `/usage` 모델 확인(`{default_cloud_model}`), `/plan` + `/grill-me` 워크플로를 라이브로 시연합니다.\n"
+                        f"- **TA**: `agy` PATH 누락 시 셸 재로드(`source ~/.zshrc`), 사내 프록시 차단 시 Antigravity 앱 또는 Codespaces 전환을 지원합니다."
+                    )
                 else:
                     timeline_lines.append(
                         f"### {r}: Lab 01 - 환경 설정 및 클라이언트 동작 확인 ({b['minutes']}분)\n"
@@ -211,6 +225,12 @@ def render_runbook(
                         f"### {r}: Lab 02 - `previous_interaction_id` 멀티턴 이미지 편집 및 해상도 제어 ({b['minutes']}분)\n"
                         f"- **Facilitator**: `prompt-pack/README.md` 체인을 따라 `previous_interaction_id` 기반 편집과 `aspect_ratio` / `1K-8K` 해상도 제어를 시연합니다.\n"
                         f"- **TA**: `403` 유료 티어 이슈 시 `--check` 또는 `gemini-nano-banana-2.1` 전환을 안내하고, 지연 참가자는 `workshop/02_final`로 합류시킵니다."
+                    )
+                elif has_antigravity:
+                    timeline_lines.append(
+                        f"### {r}: Lab 02 - 커스텀 `SKILL.md`, `agy mcp` 및 `/permissions`·`/plugin` ({b['minutes']}분)\n"
+                        f"- **Facilitator**: `.gemini/skills/workshop-helper/SKILL.md` 작성, `/agy-customizations`, `agy mcp` 양방향 동기화를 시연합니다.\n"
+                        f"- **TA**: YAML 프론트매터(`name`, `description`) 오타를 점검하고 지연 참가자는 `workshop/02_final`로 합류시킵니다."
                     )
                 else:
                     timeline_lines.append(
@@ -241,6 +261,12 @@ def render_runbook(
                         f"### {r}: Lab 03 - 레이어 분해(Layer Decomposition) 및 자동 검증 ({b['minutes']}분)\n"
                         f"- **Facilitator**: `thinking_level=\"high\"`로 배경/전경 RGBA 레이어를 분리하고 SynthID·C2PA 및 `python3 scripts/verify_workshop.py .`를 실행합니다.\n"
                         f"- **TA**: 레이어 수(3-4개)와 `2K` 해상도 권장 기준을 안내하고 최종 실행 결과를 확인합니다."
+                    )
+                elif has_antigravity:
+                    timeline_lines.append(
+                        f"### {r}: Lab 03 - `google-antigravity` Python SDK 자동화 및 검증 ({b['minutes']}분)\n"
+                        f"- **Facilitator**: `LocalAgentConfig` 읽기 전용 기본값, `CapabilitiesConfig()`, 커스텀 툴 및 `verify_workshop.py`를 시연합니다.\n"
+                        f"- **TA**: API 키 미설정 참가자가 `antigravity_agent.py --check` 오프라인 모드로 통과하는지 확인합니다."
                     )
                 else:
                     timeline_lines.append(
@@ -319,6 +345,12 @@ def render_runbook(
                     f"- **Facilitator**: Walk through `workshop/01_starter/image_studio.py` and demo `background=\"transparent\"` RGBA PNG generation.\n"
                     f"- **TA**: Verify `{primary_api_key_env}` in `.env` (paid tier recommended) or run `image_studio.py --check` offline fallback."
                 )
+            elif has_antigravity:
+                timeline_lines.append(
+                    f"### {r}: Lab 01 - `agy` CLI Workflows (`/plan`, `/grill-me`, `/diff`) & `GEMINI.md` Rules ({b['minutes']} min)\n"
+                    f"- **Facilitator**: Demo `agy --version`, `/usage` (`{default_cloud_model}`), `/plan`, `/grill-me`, and `workshop/01_starter/GEMINI.md`.\n"
+                    f"- **TA**: Reload shell (`source ~/.zshrc`) on missing `agy` PATH, or route proxy-blocked laptops to Antigravity App / Codespaces."
+                )
             else:
                 timeline_lines.append(
                     f"### {r}: Lab 01 - Environment Setup & Client Smoke Test ({b['minutes']} min)\n"
@@ -331,6 +363,12 @@ def render_runbook(
                     f"### {r}: Lab 02 - Multi-Turn Editing (`previous_interaction_id`) & Resolution Control ({b['minutes']} min)\n"
                     f"- **Facilitator**: Demo `previous_interaction_id` editing chains from `prompt-pack/README.md` with `aspect_ratio` and `1K-8K` sizing.\n"
                     f"- **TA**: Route `403` quota issues to `--check` or `gemini-nano-banana-2.1` and jump blocked attendees to `workshop/02_final`."
+                )
+            elif has_antigravity:
+                timeline_lines.append(
+                    f"### {r}: Lab 02 - Custom `SKILL.md`, `agy mcp` & `/permissions` / `/plugin` ({b['minutes']} min)\n"
+                    f"- **Facilitator**: Demo `.gemini/skills/workshop-helper/SKILL.md`, `/agy-customizations`, and `agy mcp` bidirectional sync.\n"
+                    f"- **TA**: Verify YAML frontmatter (`name`, `description`) and jump blocked attendees to `workshop/02_final`."
                 )
             else:
                 timeline_lines.append(
@@ -349,6 +387,12 @@ def render_runbook(
                     f"### {r}: Lab 03 - Layer Decomposition (`thinking_level=\"high\"`) & Verification ({b['minutes']} min)\n"
                     f"- **Facilitator**: Demo pixel-registered RGBA layer splitting, SynthID/C2PA provenance, and `python3 scripts/verify_workshop.py .`.\n"
                     f"- **TA**: Enforce `2K` and 3-4 layer cost guardrails and verify completion checkpoints."
+                )
+            elif has_antigravity:
+                timeline_lines.append(
+                    f"### {r}: Lab 03 - `google-antigravity` Python SDK Automation & Verification ({b['minutes']} min)\n"
+                    f"- **Facilitator**: Demo `LocalAgentConfig` read-only default, `CapabilitiesConfig()`, custom tools, and `python3 scripts/verify_workshop.py .`.\n"
+                    f"- **TA**: Verify attendees pass `antigravity_agent.py --check` cleanly (live or offline mode)."
                 )
             else:
                 timeline_lines.append(
@@ -423,6 +467,7 @@ def _build_ta_playbook_rows(stack: list, default_local_model: str, lang: str) ->
     is_flutter = any(k in stack_set for k in ["flutter", "dart", "genui", "a2ui"])
     is_android = any(k in stack_set for k in ["android", "compose", "jetpack"])
     has_image = any(k in stack_set for k in ["image-gen", "nano-banana", "image"])
+    has_antigravity = any(k in stack_set for k in ["antigravity", "agy-cli", "antigravity-sdk"])
 
     if lang == "ko":
         rows = [
@@ -443,6 +488,12 @@ def _build_ta_playbook_rows(stack: list, default_local_model: str, lang: str) ->
             rows.extend([
                 "| `403` 유료 티어 / `v1beta` 차단 | 결제 미등록 키로 투명 배경·레이어 분해 호출 | `image_studio.py --check` 오프라인 폴백 또는 `gemini-nano-banana-2.1` 전환 |",
                 "| `4K`/`8K` 타임아웃 / 레이어 과금 | 고해상도 지연 또는 레이어별 개별 과금 | `image_size=\"2K\"`, `timeout=300_000` 설정 및 레이어 3-4개 이하 유지 |",
+            ])
+        if has_antigravity:
+            rows.extend([
+                "| `command not found: agy` / 설치 차단 | PATH 미반영 또는 사내 프록시 차단 | `source ~/.zshrc` 재로드, Antigravity 앱 또는 Codespaces 전환 |",
+                "| `Gemini 4 Neon` / `/credits` 불가 | 무료/Workspace 플랜 차이 | 기본 모델 `gemini-4-hydrogen` 사용 (Workspace 크레딧은 `gemini.admin.google.com`) |",
+                "| `google-antigravity` SDK 쓰기 차단 | `LocalAgentConfig` 읽기 전용 기본값 | `CapabilitiesConfig()` 전달 또는 `antigravity_agent.py --check` 확인 |",
             ])
         if is_ts:
             rows.append("| `ERR_MODULE_NOT_FOUND` / `tsx` 누락 | `npm install` 미실행 또는 Node < 20 | `cd workshop/01_starter && npm install`, Node 20+ 확인 |")
@@ -477,6 +528,12 @@ def _build_ta_playbook_rows(stack: list, default_local_model: str, lang: str) ->
         rows.extend([
             "| `403` Paid-tier / `v1beta` error | Unbilled key calling transparent PNG or layer split | Run `image_studio.py --check` offline fallback or switch to `gemini-nano-banana-2.1` |",
             "| `4K`/`8K` timeout / Layer billing | High-res latency or per-layer billing | Keep `image_size=\"2K\"`, `timeout=300_000`, and 3-4 layers max |",
+        ])
+    if has_antigravity:
+        rows.extend([
+            "| `command not found: agy` / blocked | PATH not reloaded or corporate proxy | Run `source ~/.zshrc`, or switch to Antigravity App / Codespaces |",
+            "| `Gemini 4 Neon` / `/credits` unavailable | Free or Workspace plan scope | Default to `gemini-4-hydrogen` (Workspace credits live in `gemini.admin.google.com`) |",
+            "| `google-antigravity` write blocked | `LocalAgentConfig` read-only default | Pass `CapabilitiesConfig()` or run `antigravity_agent.py --check` |",
         ])
     if is_ts:
         rows.append("| `ERR_MODULE_NOT_FOUND` / missing `tsx` | `npm install` skipped or Node < 20 | Run `cd workshop/01_starter && npm install` on Node 20+ |")

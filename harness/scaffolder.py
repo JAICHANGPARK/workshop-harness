@@ -41,7 +41,7 @@ def init_workshop(
     if model_name is None and not any(k in stack for k in ["claude", "anthropic", "openai", "gpt", "gemini"]):
         inferred = parse_natural_prompt(topic)
         inferred_stack = inferred["stack"].split(",")
-        for extra_cap in ["embeddinggemma", "mcp", "gemini-live", "image-gen", "openai-realtime", "openai-agents"]:
+        for extra_cap in ["embeddinggemma", "mcp", "gemini-live", "image-gen", "openai-realtime", "openai-agents", "antigravity", "agy-cli", "antigravity-sdk"]:
             if extra_cap in inferred_stack and extra_cap not in stack:
                 stack.append(extra_cap)
                 stack_str = ",".join(stack)
@@ -53,10 +53,10 @@ def init_workshop(
             model_name = inferred["model"]
         elif inferred["model"] != MODEL_REGISTRY["google-gemini"]["default_workhorse"]:
             model_name = inferred["model"]
-    elif not any(k in stack for k in ["mcp", "fastmcp", "gemini-live", "image-gen", "nano-banana", "image", "openai-realtime", "openai-live", "openai-agents"]):
+    elif not any(k in stack for k in ["mcp", "fastmcp", "gemini-live", "image-gen", "nano-banana", "image", "openai-realtime", "openai-live", "openai-agents", "antigravity", "agy-cli", "antigravity-sdk"]):
         inferred_extra_res = parse_natural_prompt(topic)
         inferred_extra = inferred_extra_res["stack"].split(",")
-        for extra_cap in ["mcp", "gemini-live", "image-gen", "openai-realtime", "openai-agents"]:
+        for extra_cap in ["mcp", "gemini-live", "image-gen", "openai-realtime", "openai-agents", "antigravity", "agy-cli", "antigravity-sdk"]:
             if extra_cap in inferred_extra and extra_cap not in stack:
                 stack.append(extra_cap)
                 stack_str = ",".join(stack)
@@ -185,6 +185,8 @@ def init_workshop(
         "gpt-image-2.6-sunburst",
         "gpt-image-2.6-flare",
     }
+    has_antigravity_stack = any(k in stack for k in ["antigravity", "agy-cli", "antigravity-sdk"])
+    has_antigravity_sdk = "antigravity-sdk" in stack
     requires_python = ">=3.11" if has_agents_cli else ">=3.10"
     py_deps = []
     if wants_gemini:
@@ -210,6 +212,8 @@ def init_workshop(
         py_deps.append(f'    "mcp[cli]>={py_v["mcp"]}",')
     if has_image_stack:
         py_deps.append(f'    "pillow>={py_v["pillow"]}",')
+    if has_antigravity_sdk:
+        py_deps.append(f'    "google-antigravity>={py_v["google-antigravity"]}",')
     py_deps_block = "\n".join(py_deps) + "\n"
     workshop_pyproject = f"""[project]
 name = "{name}"
@@ -460,6 +464,63 @@ cp .env.sample .env
 python3 workshop/01_starter/image_studio.py --check
 ```
 """
+        elif has_antigravity_stack and not has_adk_stack and not has_mcp_stack and not has_live_stack and not has_image_stack:
+            ko_setup_guide = f"""# 사전 개발 환경 및 Antigravity (`agy` CLI) 세팅 가이드
+
+행사장 와이파이 혼잡으로 설치가 지연되는 일을 막기 위해 **세션 시작 전에 아래 환경 세팅을 미리 마쳐 주세요.**
+
+---
+
+## 1. Google Antigravity App / `agy` CLI 설치
+
+Google Antigravity 데스크톱 앱과 터미널 CLI(`agy`)를 설치합니다. (`~/.gemini/antigravity-cli/settings.json`에서 설정이 관리되며 데스크톱 앱과 양방향 동기화됩니다.)
+
+### macOS / Linux
+```bash
+curl -fsSL https://antigravity.google/cli/install.sh | bash
+agy --version
+```
+
+### Windows (PowerShell)
+```powershell
+irm https://antigravity.google/cli/install.ps1 | iex
+agy --version
+```
+
+### Windows (CMD)
+```cmd
+curl -fsSL https://antigravity.google/cli/install.cmd -o install.cmd && install.cmd && del install.cmd
+agy --version
+```
+
+---
+
+## 2. 로그인, 모델 및 Quota 확인
+
+1. 터미널에서 `agy`를 실행한 뒤 **Continue with Google** (개인 계정 또는 Google Workspace) 또는 **Enterprise SSO**로 로그인합니다.
+2. **모델 안내**: 기본 실습 모델은 모든 플랜(Free 및 Workspace Starter Quota 포함)에서 바로 사용할 수 있는 **`{default_cloud_model}`**입니다. 유료 플랜(Google AI Pro/Ultra, Workspace Team/PAYG, Enterprise)에서는 `gemini-4-neon`, `gemini-4-carbon`, `Orchestrator`를 선택할 수 있습니다.
+3. **사용량 확인**: `agy` 세션에서 `/usage` 명령으로 현재 모델별 잔여 사용량을 확인하세요. (참고: `/credits`는 개인 Google One AI 크레딧 전용이며, Workspace 선불 크레딧은 `gemini.admin.google.com`의 Gemini Admin Console에서 관리합니다.)
+
+---
+
+## 3. Python 3.10+, `uv` 및 `google-antigravity` SDK (선택/Lab 03)
+
+Lab 02 커스텀 Skill 검증 및 Lab 03 Python SDK 자동화 실습을 위해 **`uv`** 환경을 맞춥니다.
+
+```bash
+curl -LsSf https://astral.sh/uv/install.sh | sh
+uv sync
+```
+
+- **Python SDK (`google-antigravity`)**: `pip install google-antigravity` (Python 3.10+, 또는 `uv sync`)
+- **API 키 설정 (SDK 직접 호출 시)**: `.env.sample`을 `.env`로 복사한 뒤 `GEMINI_API_KEY`를 입력합니다. (키가 없어도 `--check` 오프라인 모드로 전체 검증을 통과할 수 있습니다.)
+
+```bash
+cp .env.sample .env
+./scripts/check_env.sh
+python3 workshop/01_starter/antigravity_agent.py --check
+```
+"""
         else:
             ko_setup_guide = f"""# 사전 개발 환경 및 API 키 세팅 가이드
 
@@ -708,6 +769,90 @@ Decompose the scene into separate, pixel-registered full-canvas PNG layers:
 |---|---|---|
 | **투명 배경 PNG · 멀티턴 편집 · 레이어 분해** | `client.interactions.create(...)` | `http_options={{"api_version": "v1beta", "timeout": 300_000}}` |
 | **표준 텍스트-이미지 생성 (`ImageConfig`)** | `client.models.generate_content(...)` | `GenerateContentConfig(response_modalities=["IMAGE"], image_config=ImageConfig(aspect_ratio="16:9", image_size="2K"))` |
+""",
+                encoding="utf-8",
+            )
+        elif has_antigravity_stack and not has_adk_stack and not has_mcp_stack and not has_live_stack and not has_image_stack:
+            (project_dir / "docs" / "20-faq.md").write_text(
+                f"""# 자주 묻는 질문 및 현장 트러블슈팅 (Antigravity & `agy` CLI FAQ)
+
+## Q1. `agy` 설치 후 `command not found: agy` 에러가 발생합니다.
+- **원인**: 셸 설정(`~/.zshrc` 또는 `~/.bashrc`)의 PATH 반영이 현재 터미널 세션에 적용되지 않았습니다.
+- **해결**: 새 터미널 탭을 열거나 `source ~/.zshrc` 실행 후 `agy --version`을 다시 확인하세요. 사내 방화벽이 설치 스크립트를 차단하면 Antigravity 데스크톱 앱이나 GitHub Codespaces(`.devcontainer/`)로 바로 합류할 수 있습니다.
+
+## Q2. `Gemini 4 Neon`이나 `/credits` 명령이 보이지 않거나 사용할 수 없습니다.
+- **원인**: `gemini-4-neon`, `gemini-4-carbon`, `Orchestrator`는 유료 플랜 전용이며, `/credits`는 개인 Google One AI 크레딧 전용 명령입니다.
+- **해결**: 모든 플랜에서 기본 제공되는 **`{default_cloud_model}`**로 실습을 진행하세요. Workspace 계정은 `gemini.admin.google.com`에서 관리자가 크레딧과 접근 권한을 설정합니다.
+
+## Q3. `agy` 설정 파일과 MCP 서버 연동은 어디에 저장되나요?
+- **답변**: CLI 설정은 `~/.gemini/antigravity-cli/settings.json`에 저장되며 Antigravity 데스크톱 앱과 양방향으로 동기화됩니다. `agy mcp` 명령으로 MCP 서버를 조회·관리할 수 있고, 프로젝트 루트의 `GEMINI.md` / `AGENTS.md` 및 `.gemini/skills/<name>/SKILL.md`로 팀 규칙과 스킬을 공유할 수 있습니다.
+
+## Q4. `google-antigravity` Python SDK에서 파일 수정 툴이 차단됩니다.
+- **원인**: `LocalAgentConfig`는 보안을 위해 기본적으로 **읽기 전용(Read-Only)** 모드로 동작합니다.
+- **해결**: 파일 편집이나 명령 실행이 필요한 에이전트는 `CapabilitiesConfig()`를 명시적으로 전달해 쓰기 권한을 열어주세요. API 키 없이 로컬 모델만 쓰려면 `LiteRTAgentConfig` 또는 `LocalOpenAIAgentConfig`를 사용할 수 있습니다.
+""",
+                encoding="utf-8",
+            )
+            (project_dir / "prompt-pack" / "README.md").write_text(
+                f"""# Antigravity & `agy` CLI 커맨드 치트시트 & 프롬프트 팩
+
+실습 중 바로 복사해 사용할 수 있는 `agy` CLI 슬래시 커맨드, `GEMINI.md` / `SKILL.md` 템플릿, `google-antigravity` SDK 스니펫입니다.
+
+---
+
+## 1. 핵심 슬래시 커맨드 (`agy` CLI)
+
+| 커맨드 | 용도 | 비고 |
+|---|---|---|
+| `/plan`, `/grill-me` | 코드 작성 전 구현 계획 수립 및 요구사항 인터뷰 | 복잡한 작업 시작 전 필수 |
+| `/goal`, `/swarm`, `/boost` | 장기 목표 실행, 멀티 에이전트 협업, 심층 추론 | 큰 기능 단위 작업 시 활용 |
+| `/diff`, `/rewind`, `/btw` | 변경점 비교, 이전 상태로 되돌리기, 사이드 질문 | 컨텍스트 오염 방지 |
+| `/compact`, `/resume`, `/fork` | 컨텍스트 압축, 이전 세션 재개, 세션 분기 | 긴 세션 관리 |
+| `/learn`, `/agy-customizations` | 커스텀 Skill 학습·저장 및 커스터마이징 점검 | `SKILL.md`, `GEMINI.md` |
+| `/plugin`, `/permissions`, `/usage` | 플러그인 관리, 샌드박스 권한 승인, 잔여량 확인 | `agy mcp`로 MCP 관리 |
+
+---
+
+## 2. 워크플로 프롬프트 예시 (`/plan` + `/grill-me`)
+
+```text
+/plan 이 프로젝트에 대해 아래 요구사항을 만족하는 구현 계획을 세워줘:
+1. GEMINI.md에 Python 3.10+, pytest 실행 규칙, 절대 금지 사항 정리
+2. .gemini/skills/workshop-helper/SKILL.md에 스모크 테스트 절차 작성
+3. 변경 후 verify_workshop.py로 검증
+```
+
+---
+
+## 3. 커스텀 `SKILL.md` YAML 프론트매터 템플릿
+
+```markdown
+---
+name: workshop-helper
+description: Antigravity 워크숍 환경 점검, 스모크 테스트, 체크리스트 검증을 수행합니다.
+---
+
+# Workshop Helper Skill
+
+1. `python3 workshop/01_starter/antigravity_agent.py --check`를 실행합니다.
+2. 실패 시 `.env` 또는 `GEMINI.md` / `SKILL.md` 형식을 점검합니다.
+```
+
+---
+
+## 4. `google-antigravity` Python SDK 기본 패턴
+
+```python
+from google.antigravity import Agent, LocalAgentConfig, CapabilitiesConfig
+
+config = LocalAgentConfig(
+    system_instructions="You are a concise repo helper.",
+    capabilities=CapabilitiesConfig(),  # 쓰기/실행 권한이 필요할 때만 활성화
+    tools=[lookup_service_slo],
+)
+async with Agent(config) as agent:
+    response = await agent.chat("Check checkout-api SLO status.")
+```
 """,
                 encoding="utf-8",
             )
@@ -963,6 +1108,146 @@ Decompose the scene into separate, pixel-registered full-canvas PNG layers:
 |---|---|---|
 | **Transparent PNG, Multi-Turn Edit, Layer Decomposition** | `client.interactions.create(...)` | `http_options={{"api_version": "v1beta", "timeout": 300_000}}` |
 | **Standard Text-to-Image (`ImageConfig`)** | `client.models.generate_content(...)` | `GenerateContentConfig(response_modalities=["IMAGE"], image_config=ImageConfig(aspect_ratio="16:9", image_size="2K"))` |
+""",
+            encoding="utf-8",
+        )
+    elif has_antigravity_stack and not has_adk_stack and not has_mcp_stack and not has_live_stack and not has_image_stack:
+        en_ag_setup = f"""# Preparation & Google Antigravity (`agy` CLI) Setup Guide
+
+To avoid venue WiFi congestion during installation, **please complete this setup before the session starts.**
+
+---
+
+## 1. Install Google Antigravity App / `agy` CLI
+
+Install the Antigravity desktop app and terminal CLI (`agy`). Settings are stored in `~/.gemini/antigravity-cli/settings.json` and sync bidirectionally with the Antigravity desktop app.
+
+### macOS / Linux
+```bash
+curl -fsSL https://antigravity.google/cli/install.sh | bash
+agy --version
+```
+
+### Windows (PowerShell)
+```powershell
+irm https://antigravity.google/cli/install.ps1 | iex
+agy --version
+```
+
+### Windows (CMD)
+```cmd
+curl -fsSL https://antigravity.google/cli/install.cmd -o install.cmd && install.cmd && del install.cmd
+agy --version
+```
+
+---
+
+## 2. Sign In, Models & Quota Check
+
+1. Launch `agy` in your terminal and sign in with **Continue with Google** (Personal or Google Workspace) or **Enterprise SSO**.
+2. **Model Tiers**: This workshop defaults to **`{default_cloud_model}`**, available across all plans (including Free and unlicensed Workspace Starter Quota). Paid tiers (Google AI Pro/Ultra, Workspace Team/PAYG, Enterprise) also unlock `gemini-4-neon`, `gemini-4-carbon`, and `Orchestrator`.
+3. **Check Usage**: Run `/usage` inside `agy` to inspect active model availability and usage. Note that `/credits` applies to personal Google One AI credits only; Workspace prepaid credits are managed in Gemini Admin Console (`gemini.admin.google.com`).
+
+---
+
+## 3. Python 3.10+, `uv` & `google-antigravity` SDK (Lab 03)
+
+```bash
+curl -LsSf https://astral.sh/uv/install.sh | sh
+uv sync
+```
+
+- **Python SDK**: `pip install google-antigravity` (Python 3.10+)
+- **API Key (for direct SDK runs)**: Copy `.env.sample` to `.env` and set `GEMINI_API_KEY` (all `--check` smoke tests also run cleanly offline without a key).
+
+```bash
+cp .env.sample .env
+./scripts/check_env.sh
+python3 workshop/01_starter/antigravity_agent.py --check
+```
+"""
+        (project_dir / "SETUP_GUIDE.md").write_text(en_ag_setup, encoding="utf-8")
+        (project_dir / "docs" / "02-prerequisites.md").write_text(en_ag_setup, encoding="utf-8")
+        (project_dir / "docs" / "20-faq.md").write_text(
+            f"""# Frequently Asked Questions & Troubleshooting (Antigravity & `agy` CLI)
+
+## Q1. `command not found: agy` after running the installer.
+- **Cause**: Your current shell session has not reloaded PATH updates from `~/.zshrc` or `~/.bashrc`.
+- **Fix**: Open a new terminal tab or run `source ~/.zshrc`, then run `agy --version`. If a corporate proxy blocks the installer, use the Antigravity desktop App or launch GitHub Codespaces (`.devcontainer/`).
+
+## Q2. `Gemini 4 Neon` or `/credits` is unavailable on my account.
+- **Cause**: `gemini-4-neon`, `gemini-4-carbon`, and `Orchestrator` require paid plans, and `/credits` is for personal Google One AI credits only.
+- **Fix**: Keep the workshop default **`{default_cloud_model}`**, which works across all plans. Workspace administrators manage shared prepaid credits in Gemini Admin Console (`gemini.admin.google.com`).
+
+## Q3. Where are `agy` CLI settings and MCP configurations stored?
+- **Answer**: CLI preferences live at `~/.gemini/antigravity-cli/settings.json` and sync bidirectionally with the Antigravity desktop App. Use `agy mcp` to inspect and configure MCP servers, and check in `GEMINI.md` / `AGENTS.md` plus `.gemini/skills/<name>/SKILL.md` for team-wide rules and skills.
+
+## Q4. Why are file write tools blocked in `google-antigravity` Python SDK?
+- **Cause**: `LocalAgentConfig` runs **read-only by default** for safety.
+- **Fix**: Pass `capabilities=CapabilitiesConfig()` when write or shell execution tools are required. For API-key-free local inference, use `LiteRTAgentConfig` or `LocalOpenAIAgentConfig`.
+""",
+            encoding="utf-8",
+        )
+        (project_dir / "prompt-pack" / "README.md").write_text(
+            f"""# Antigravity & `agy` CLI Command Cheatsheet & Prompt Pack
+
+Copy-pasteable `agy` CLI slash commands, `GEMINI.md` / `SKILL.md` templates, and `google-antigravity` Python SDK snippets.
+
+---
+
+## 1. Essential `agy` CLI Slash Commands
+
+| Command | Purpose | Notes |
+|---|---|---|
+| `/plan`, `/grill-me` | Plan implementation and clarify requirements before editing | Start complex tasks here |
+| `/goal`, `/swarm`, `/boost` | Long-running goals, multi-agent coordination, deep reasoning | Great for multi-file features |
+| `/diff`, `/rewind`, `/btw` | Inspect changes, rewind state, ask side questions | Keeps main context clean |
+| `/compact`, `/resume`, `/fork` | Compact history, resume prior sessions, branch conversations | Context hygiene |
+| `/learn`, `/agy-customizations` | Capture reusable skills and inspect customization hierarchy | `SKILL.md`, `GEMINI.md` |
+| `/plugin`, `/permissions`, `/usage` | Manage plugins, sandbox permissions, and model quota | Run `agy mcp` for MCP servers |
+
+---
+
+## 2. Planning Workflow Prompt (`/plan` + `/grill-me`)
+
+```text
+/plan Create an implementation plan for this repository:
+1. Document Python 3.10+ rules and test commands in GEMINI.md
+2. Add a smoke-test workflow to .gemini/skills/workshop-helper/SKILL.md
+3. Verify the workspace with verify_workshop.py
+```
+
+---
+
+## 3. Custom `SKILL.md` YAML Frontmatter Template
+
+```markdown
+---
+name: workshop-helper
+description: Verifies Antigravity workspace rules, skills, and smoke tests.
+---
+
+# Workshop Helper Skill
+
+1. Run `python3 workshop/01_starter/antigravity_agent.py --check`.
+2. Inspect `GEMINI.md` and `.gemini/skills/` if any check fails.
+```
+
+---
+
+## 4. `google-antigravity` Python SDK Quick Pattern
+
+```python
+from google.antigravity import Agent, LocalAgentConfig, CapabilitiesConfig
+
+config = LocalAgentConfig(
+    system_instructions="You are a concise repository helper.",
+    capabilities=CapabilitiesConfig(),  # Opt in explicitly for write tools
+    tools=[lookup_service_slo],
+)
+async with Agent(config) as agent:
+    response = await agent.chat("Check checkout-api SLO status.")
+```
 """,
             encoding="utf-8",
         )
@@ -4647,6 +4932,382 @@ if __name__ == "__main__":
                 with open(project_dir / "workshop" / "02_final" / "main.py", "w", encoding="utf-8") as f:
                     f.write(oa_final_main)
 
+        if has_antigravity_stack:
+            starter_gemini_md = f"""# Project Rules for {topic} (Starter)
+
+## Tech Stack & Environment
+- Python 3.10+ (`uv run`)
+- Primary Model: `{default_cloud_model}`
+
+## TODO [Lab 01]: Add Your Team Rules
+- Define your preferred test command (for example `python3 antigravity_agent.py --check`).
+- Specify files or credentials that Antigravity must never modify or print (`.env`, API keys).
+"""
+            final_gemini_md = f"""# Project Rules for {topic} (Final)
+
+## Tech Stack & Environment
+- Python 3.10+ (`uv run`)
+- Default Workshop Model: `{default_cloud_model}` (compatible with all Antigravity plans; paid tiers also support `gemini-4-neon`, `gemini-4-carbon`, and `Orchestrator`)
+
+## Mandatory Workflow Rules
+1. Always run `/plan` before multi-file refactors or schema changes.
+2. Verify edits using `python3 antigravity_agent.py --check` before finishing a task.
+3. Never read, print, or commit `.env` secrets or API keys.
+4. Keep `google-antigravity` SDK `LocalAgentConfig` read-only unless `CapabilitiesConfig()` is explicitly required.
+"""
+            starter_skill_md = """---
+name: workshop-helper
+description: Antigravity 워크숍 환경과 스모크 테스트를 점검하는 스타터 스킬입니다.
+---
+
+# Workshop Helper Skill (Starter)
+
+## Workflow
+1. Run `python3 antigravity_agent.py --check` to verify local configuration.
+2. TODO [Lab 02]: Add `agy mcp` verification and `python3 ../../scripts/verify_workshop.py ../..` steps here.
+"""
+            final_skill_md = """---
+name: workshop-helper
+description: Verifies Antigravity workspace rules, custom skills, MCP readiness, and workshop integrity checks.
+---
+
+# Workshop Helper Skill
+
+## Workflow
+1. Check `GEMINI.md` and `.gemini/skills/workshop-helper/SKILL.md` YAML frontmatter.
+2. Run `python3 antigravity_agent.py --check` to validate slash-command catalog and custom tool wiring.
+3. Verify MCP server connectivity with `agy mcp` when MCP tools are enabled.
+4. Run `python3 scripts/verify_workshop.py .` from the workshop root before committing.
+
+## References
+- [Antigravity CLI Reference](https://antigravity.google/docs/cli/reference.md)
+- [Antigravity SDK Overview](https://antigravity.google/docs/sdk/overview.md)
+"""
+            for stage_name, g_md, s_md in [
+                ("01_starter", starter_gemini_md, starter_skill_md),
+                ("02_final", final_gemini_md, final_skill_md),
+            ]:
+                stage_path = project_dir / "workshop" / stage_name
+                (stage_path / "GEMINI.md").write_text(g_md, encoding="utf-8")
+                skill_dir = stage_path / ".gemini" / "skills" / "workshop-helper"
+                skill_dir.mkdir(parents=True, exist_ok=True)
+                (skill_dir / "SKILL.md").write_text(s_md, encoding="utf-8")
+
+            starter_ag_py = f'''#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+Google Antigravity CLI & Python SDK Starter ({topic_str_escaped})
+Default Model: {default_cloud_model}
+Run offline smoke check:
+  python3 antigravity_agent.py --check
+"""
+
+import argparse
+import asyncio
+import json
+import os
+from pathlib import Path
+from typing import Any, Optional
+
+try:
+    from google.antigravity import Agent, CapabilitiesConfig, LocalAgentConfig, ToolContext
+    HAS_ANTIGRAVITY_SDK = True
+except ImportError:
+    Agent = None
+    CapabilitiesConfig = None
+    LocalAgentConfig = None
+    ToolContext = Any
+    HAS_ANTIGRAVITY_SDK = False
+
+WORKSHOP_ROOT = Path(__file__).resolve().parent
+MODEL_NAME = os.getenv("ANTIGRAVITY_MODEL", "{default_cloud_model}")
+
+SLASH_COMMAND_CATALOG = {{
+    "/plan": "Create a step-by-step implementation plan before editing files",
+    "/grill-me": "Run an interactive interview to resolve ambiguous requirements",
+    "/diff": "Inspect workspace changes before accepting edits",
+    "/compact": "Summarize older conversation history to free context",
+    "/learn": "Save reusable project workflows into a custom SKILL.md",
+    "/agy-customizations": "Inspect loaded rules, skills, hooks, and MCP servers",
+    "/plugin": "Manage Antigravity plugins and extensions",
+    "/permissions": "Review and approve sandboxed command or file permissions",
+    "/usage": "Check active model quota and usage inside agy CLI",
+}}
+
+
+def validate_workspace_customizations(base_dir: Path = WORKSHOP_ROOT) -> dict:
+    """Validate GEMINI.md and .gemini/skills/workshop-helper/SKILL.md YAML frontmatter."""
+    gemini_md = base_dir / "GEMINI.md"
+    skill_md = base_dir / ".gemini" / "skills" / "workshop-helper" / "SKILL.md"
+    skill_text = skill_md.read_text(encoding="utf-8") if skill_md.exists() else ""
+    has_frontmatter = skill_text.startswith("---") and "name:" in skill_text and "description:" in skill_text
+    return {{
+        "gemini_md_exists": gemini_md.exists(),
+        "skill_md_exists": skill_md.exists(),
+        "skill_frontmatter_valid": has_frontmatter,
+        "slash_commands_count": len(SLASH_COMMAND_CATALOG),
+    }}
+
+
+def lookup_service_slo(service: str, ctx: Optional[Any] = None) -> dict:
+    """TODO [Lab 03]: Custom Antigravity Python SDK tool returning target SLO metadata."""
+    catalog = {{
+        "checkout-api": {{"slo": "99.95%", "owner": "payments-sre", "status": "healthy"}},
+        "auth-gateway": {{"slo": "99.99%", "owner": "identity-platform", "status": "healthy"}},
+    }}
+    return catalog.get(service, {{"slo": "99.90%", "owner": "platform-team", "status": "unknown"}})
+
+
+async def run_antigravity_agent(prompt: str, enable_writes: bool = False) -> dict:
+    """Run google-antigravity LocalAgentConfig (read-only by default; CapabilitiesConfig() for writes)."""
+    api_key = os.getenv("GEMINI_API_KEY", "").strip()
+    if HAS_ANTIGRAVITY_SDK and api_key:
+        # TODO [Lab 03]: Pass CapabilitiesConfig() when write tools are needed
+        caps = CapabilitiesConfig() if enable_writes else None
+        config = LocalAgentConfig(
+            system_instructions="You are a concise workshop assistant. Follow GEMINI.md rules.",
+            capabilities=caps,
+            tools=[lookup_service_slo],
+        )
+        async with Agent(config) as agent:
+            response = await agent.chat(prompt)
+            return {{
+                "mode": "live-sdk",
+                "model": MODEL_NAME,
+                "enable_writes": enable_writes,
+                "output": str(response),
+            }}
+
+    slo_info = lookup_service_slo("checkout-api")
+    return {{
+        "mode": "offline-simulation",
+        "model": MODEL_NAME,
+        "enable_writes": enable_writes,
+        "sdk_installed": HAS_ANTIGRAVITY_SDK,
+        "tool_result": slo_info,
+        "note": "Set GEMINI_API_KEY and install google-antigravity (or use LiteRTAgentConfig) for live inference.",
+    }}
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Antigravity CLI & SDK Starter")
+    parser.add_argument("--check", action="store_true", help="Run offline customization & tool check")
+    args = parser.parse_args()
+
+    custom_status = validate_workspace_customizations()
+    assert custom_status["gemini_md_exists"], "Missing GEMINI.md in starter workspace"
+    assert custom_status["skill_frontmatter_valid"], "Invalid SKILL.md YAML frontmatter"
+
+    result = asyncio.run(run_antigravity_agent("Check checkout-api SLO status.", enable_writes=False))
+    if args.check:
+        print(f"[Antigravity Starter Check OK] model={{MODEL_NAME}} | custom={{json.dumps(custom_status)}}")
+        return
+    print(json.dumps({{"customizations": custom_status, "agent_run": result}}, indent=2, ensure_ascii=False))
+
+
+if __name__ == "__main__":
+    main()
+'''
+
+            final_ag_py = f'''#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+Google Antigravity CLI & Python SDK Reference Solution ({topic_str_escaped})
+Default Model: {default_cloud_model}
+Run offline smoke check:
+  python3 antigravity_agent.py --check
+"""
+
+import argparse
+import asyncio
+import json
+import os
+from pathlib import Path
+from typing import Any, Optional
+
+try:
+    from google.antigravity import Agent, CapabilitiesConfig, LocalAgentConfig, ToolContext
+    HAS_ANTIGRAVITY_SDK = True
+except ImportError:
+    Agent = None
+    CapabilitiesConfig = None
+    LocalAgentConfig = None
+    ToolContext = Any
+    HAS_ANTIGRAVITY_SDK = False
+
+WORKSHOP_ROOT = Path(__file__).resolve().parent
+MODEL_NAME = os.getenv("ANTIGRAVITY_MODEL", "{default_cloud_model}")
+
+SLASH_COMMAND_CATALOG = {{
+    "/plan": "Create a step-by-step implementation plan before editing files",
+    "/grill-me": "Run an interactive interview to resolve ambiguous requirements",
+    "/goal": "Execute autonomous long-running objectives until completion",
+    "/swarm": "Coordinate multiple specialized agents on a shared board",
+    "/boost": "Enable deep thinking and multi-perspective verification",
+    "/diff": "Inspect workspace changes before accepting edits",
+    "/compact": "Summarize older conversation history to free context",
+    "/resume": "Resume a previous agy CLI session",
+    "/fork": "Branch the current session into a parallel exploration",
+    "/rewind": "Restore workspace and conversation state to an earlier checkpoint",
+    "/learn": "Save reusable project workflows into a custom SKILL.md",
+    "/agy-customizations": "Inspect loaded rules, skills, hooks, and MCP servers",
+    "/plugin": "Manage Antigravity plugins and extensions",
+    "/permissions": "Review and approve sandboxed command or file permissions",
+    "/usage": "Check active model quota and usage inside agy CLI",
+}}
+
+
+def validate_workspace_customizations(base_dir: Path = WORKSHOP_ROOT) -> dict:
+    """Validate GEMINI.md and .gemini/skills/workshop-helper/SKILL.md YAML frontmatter."""
+    gemini_md = base_dir / "GEMINI.md"
+    skill_md = base_dir / ".gemini" / "skills" / "workshop-helper" / "SKILL.md"
+    skill_text = skill_md.read_text(encoding="utf-8") if skill_md.exists() else ""
+    has_frontmatter = skill_text.startswith("---") and "name:" in skill_text and "description:" in skill_text
+    return {{
+        "gemini_md_exists": gemini_md.exists(),
+        "skill_md_exists": skill_md.exists(),
+        "skill_frontmatter_valid": has_frontmatter,
+        "slash_commands_count": len(SLASH_COMMAND_CATALOG),
+        "cli_settings_path": "~/.gemini/antigravity-cli/settings.json",
+    }}
+
+
+def lookup_service_slo(service: str, ctx: Optional[Any] = None) -> dict:
+    """Custom Antigravity Python SDK tool returning service SLO metadata."""
+    catalog = {{
+        "checkout-api": {{"slo": "99.95%", "owner": "payments-sre", "status": "healthy"}},
+        "auth-gateway": {{"slo": "99.99%", "owner": "identity-platform", "status": "healthy"}},
+        "search-index": {{"slo": "99.90%", "owner": "discovery-team", "status": "degraded"}},
+    }}
+    return catalog.get(service, {{"slo": "99.90%", "owner": "platform-team", "status": "unknown"}})
+
+
+async def run_antigravity_agent(prompt: str, enable_writes: bool = False) -> dict:
+    """Run google-antigravity LocalAgentConfig with streaming thoughts and tool calls."""
+    api_key = os.getenv("GEMINI_API_KEY", "").strip()
+    if HAS_ANTIGRAVITY_SDK and api_key:
+        config_kwargs = {{
+            "system_instructions": "You are a concise repository helper. Always follow GEMINI.md rules.",
+            "tools": [lookup_service_slo],
+        }}
+        if enable_writes:
+            config_kwargs["capabilities"] = CapabilitiesConfig()
+        config = LocalAgentConfig(**config_kwargs)
+        chunks = []
+        async with Agent(config) as agent:
+            response = await agent.chat(prompt)
+            async for token in response:
+                chunks.append(str(token))
+            return {{
+                "mode": "live-sdk",
+                "model": MODEL_NAME,
+                "enable_writes": enable_writes,
+                "thoughts_count": len(getattr(response, "thoughts", []) or []),
+                "tool_calls_count": len(getattr(response, "tool_calls", []) or []),
+                "output": "".join(chunks) or str(response),
+            }}
+
+    slo_info = lookup_service_slo("checkout-api")
+    return {{
+        "mode": "offline-simulation",
+        "model": MODEL_NAME,
+        "enable_writes": enable_writes,
+        "sdk_installed": HAS_ANTIGRAVITY_SDK,
+        "local_fallbacks": ["LiteRTAgentConfig", "LocalOpenAIAgentConfig"],
+        "tool_result": slo_info,
+    }}
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Antigravity CLI & SDK Reference Solution")
+    parser.add_argument("--check", action="store_true", help="Run offline customization & tool check")
+    args = parser.parse_args()
+
+    custom_status = validate_workspace_customizations()
+    assert custom_status["gemini_md_exists"], "Missing GEMINI.md in final workspace"
+    assert custom_status["skill_frontmatter_valid"], "Invalid SKILL.md YAML frontmatter"
+
+    result = asyncio.run(run_antigravity_agent("Check checkout-api SLO status.", enable_writes=True))
+    if args.check:
+        print(f"[Antigravity Final Check OK] model={{MODEL_NAME}} | custom={{json.dumps(custom_status)}}")
+        return
+    print("[Antigravity CLI & SDK Verified]")
+    print(json.dumps({{"customizations": custom_status, "agent_run": result}}, indent=2, ensure_ascii=False))
+
+
+if __name__ == "__main__":
+    main()
+'''
+            with open(project_dir / "workshop" / "01_starter" / "antigravity_agent.py", "w", encoding="utf-8") as f:
+                f.write(starter_ag_py)
+            with open(project_dir / "workshop" / "02_final" / "antigravity_agent.py", "w", encoding="utf-8") as f:
+                f.write(final_ag_py)
+
+            if not is_adk and not has_mcp_stack and not has_live_stack and not has_image_stack and not has_openai_realtime:
+                ag_starter_main = f'''#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+Starter Entrypoint for {topic}
+Antigravity CLI (agy) & google-antigravity Python SDK
+"""
+
+import asyncio
+import json
+from antigravity_agent import (
+    MODEL_NAME,
+    SLASH_COMMAND_CATALOG,
+    run_antigravity_agent,
+    validate_workspace_customizations,
+)
+
+
+def main():
+    print("Welcome to the {topic_str_escaped} Workshop! Open workshop/03_labs/README.md to begin.")
+    status = validate_workspace_customizations()
+    print(f"[Lab 01 Starter] Model={{MODEL_NAME}} | Customizations={{json.dumps(status)}}")
+    print(f"[Lab 01 Starter] Available agy slash commands: {{', '.join(sorted(SLASH_COMMAND_CATALOG.keys()))}}")
+    res = asyncio.run(run_antigravity_agent("Verify workshop workspace readiness."))
+    print(f"[Lab 03 Starter Preview] {{json.dumps(res, ensure_ascii=False)}}")
+    print("Next: Complete TODO [Lab 01]-[Lab 03] in GEMINI.md, .gemini/skills/workshop-helper/SKILL.md, and antigravity_agent.py.")
+
+
+if __name__ == "__main__":
+    main()
+'''
+                ag_final_main = f'''#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+Final Completed Reference Solution for {topic}
+Antigravity CLI (agy) & google-antigravity Python SDK
+"""
+
+import asyncio
+import json
+from antigravity_agent import (
+    MODEL_NAME,
+    SLASH_COMMAND_CATALOG,
+    run_antigravity_agent,
+    validate_workspace_customizations,
+)
+
+
+def main():
+    print("=== Running Final Reference Solution: {topic_str_escaped} ===")
+    status = validate_workspace_customizations()
+    res = asyncio.run(run_antigravity_agent("Audit checkout-api SLO and summarize GEMINI.md rules.", enable_writes=True))
+    print(json.dumps({{"model": MODEL_NAME, "customizations": status, "commands": len(SLASH_COMMAND_CATALOG), "agent_run": res}}, indent=2, ensure_ascii=False))
+    print("[Antigravity CLI & SDK Verified]")
+    print("\\nAll Workshop Labs Completed Successfully!")
+
+
+if __name__ == "__main__":
+    main()
+'''
+                with open(project_dir / "workshop" / "01_starter" / "main.py", "w", encoding="utf-8") as f:
+                    f.write(ag_starter_main)
+                with open(project_dir / "workshop" / "02_final" / "main.py", "w", encoding="utf-8") as f:
+                    f.write(ag_final_main)
+
         # Also create modular lab files in workshop/03_labs/
         labs_dir = project_dir / "workshop" / "03_labs"
         timeline_blocks = build_session_timeline(duration_val)
@@ -6151,6 +6812,167 @@ Split a generated scene into pixel-registered RGBA layers (`Layer 0` clean inpai
 
 ## Bonus Challenge (Fast Finishers)
 - Switch `GEMINI_IMAGE_MODEL=gemini-nano-banana-2.1` or `gemini-3.1-flash-lite-image` to benchmark Flash-tier speed vs Nano Banana 3 precision.
+""")
+        elif has_antigravity_stack:
+            if final_lang == "ko":
+                with open(labs_dir / "README.md", "w", encoding="utf-8") as f:
+                    f.write(f"""# {topic} - Google Antigravity (`agy` CLI & Python SDK) 핸즈온 실습 가이드
+
+**{topic}** 세션의 단계별 실습 가이드입니다.
+실습은 `workshop/01_starter/`의 `GEMINI.md`, `.gemini/skills/workshop-helper/SKILL.md`, `antigravity_agent.py`에서 진행하고, 정답 예시는 `workshop/02_final/`을 참고하세요.
+
+---
+
+## 세션 진행 순서 (총 {duration_val}분)
+
+- **오프닝 ({t_range['opening']})**: Antigravity App/IDE & `agy` CLI 소개 및 환경 점검 (`agy --version`, `./scripts/check_env.sh`)
+- **Lab 01 ({t_range['lab1']})**: `agy` CLI 핵심 워크플로(`/plan`, `/grill-me`, `/diff`, `/compact`, `/usage`) & `GEMINI.md` 룰 작성 (`01_lab_agy_cli_and_rules.md`)
+- **Lab 02 ({t_range['lab2']})**: 커스텀 Skill(`SKILL.md`) 제작, `agy mcp` 연동 및 `/permissions`·`/plugin` 관리 (`02_lab_skills_mcp_and_plugins.md`)
+{break_line_ko}- **Lab 03 ({t_range['lab3']})**: `google-antigravity` Python SDK (`LocalAgentConfig`, `CapabilitiesConfig`, 커스텀 툴) & 전체 검증 (`03_lab_antigravity_sdk_automation.md`)
+- **마무리 ({t_range['qa']})**: Q&A 및 피드백 설문
+
+---
+
+## 단계별 실습 문서
+
+1. **[Lab 01: agy CLI 워크플로 및 GEMINI.md 룰 작성](./01_lab_agy_cli_and_rules.md)**
+2. **[Lab 02: 커스텀 Skill, agy mcp 및 플러그인 관리](./02_lab_skills_mcp_and_plugins.md)**
+3. **[Lab 03: google-antigravity Python SDK 자동화 및 검증](./03_lab_antigravity_sdk_automation.md)**
+""")
+                with open(labs_dir / "01_lab_agy_cli_and_rules.md", "w", encoding="utf-8") as f:
+                    f.write(f"""# Lab 01: `agy` CLI 워크플로 및 `GEMINI.md` 룰 작성
+
+## 실습 목표
+`agy` CLI를 실행하고 핵심 슬래시 커맨드(`/plan`, `/grill-me`, `/diff`, `/compact`, `/usage`)를 익힌 뒤, 프로젝트 전용 룰 파일인 `workshop/01_starter/GEMINI.md`를 완성합니다.
+
+## 실습 순서
+1. `agy --version`으로 CLI 설치를 확인하고 `agy`를 실행해 로그인 상태와 `/usage` 모델 잔여량을 점검합니다. (기본 모델: `{default_cloud_model}`)
+2. `agy` 세션 안에서 `/plan` 또는 `/grill-me`로 구현 계획을 먼저 세운 뒤 `/diff`로 변경점을 확인해 봅니다.
+3. `workshop/01_starter/GEMINI.md`의 `TODO [Lab 01]` 부분을 채워 테스트 명령어와 비밀키(`.env`) 보호 규칙을 추가합니다.
+4. 스타터 스모크 테스트를 실행합니다:
+   ```bash
+   python3 workshop/01_starter/antigravity_agent.py --check
+   ```
+
+## 예상 출력 결과
+- `[Antigravity Starter Check OK]`와 함께 `gemini_md_exists: true`가 출력됩니다.
+""")
+                with open(labs_dir / "02_lab_skills_mcp_and_plugins.md", "w", encoding="utf-8") as f:
+                    f.write("""# Lab 02: 커스텀 Skill(`SKILL.md`), `agy mcp` 및 플러그인 관리
+
+## 실습 목표
+재사용 가능한 커스텀 Skill(`SKILL.md`)을 작성하고, `agy mcp`를 통한 MCP 서버 연동과 `/permissions`, `/plugin` 설정 흐름을 익힙니다.
+
+## 실습 순서
+1. `workshop/01_starter/.gemini/skills/workshop-helper/SKILL.md`를 열고 YAML 프론트매터(`name`, `description`)와 `TODO [Lab 02]` 절차를 완성합니다.
+2. `agy` CLI에서 `/agy-customizations`와 `/learn` 명령으로 스킬이 정상 인식되는지 확인합니다.
+3. 터미널에서 `agy mcp`를 실행해 Antigravity 데스크톱 앱과 양방향 동기화되는 MCP 설정 구조를 확인하고, `/permissions` 및 `/plugin`으로 권한과 플러그인을 점검합니다.
+4. `workshop/02_final/.gemini/skills/workshop-helper/SKILL.md`와 비교한 뒤 `--check`를 다시 실행합니다.
+
+## 예상 출력 결과
+- `skill_frontmatter_valid: true`가 확인되고 `antigravity_agent.py --check`가 통과합니다.
+""")
+                with open(labs_dir / "03_lab_antigravity_sdk_automation.md", "w", encoding="utf-8") as f:
+                    f.write("""# Lab 03: `google-antigravity` Python SDK 자동화 및 검증
+
+## 실습 목표
+`google-antigravity` Python SDK의 `Agent`, `LocalAgentConfig`, `CapabilitiesConfig`, 커스텀 툴(`lookup_service_slo`) 패턴을 익히고 전체 워크숍 검증을 통과합니다.
+
+## 실습 순서
+1. `workshop/01_starter/antigravity_agent.py`에서 `LocalAgentConfig`가 기본적으로 읽기 전용(Read-Only)임을 확인하고, `CapabilitiesConfig()`를 전달했을 때 쓰기 권한이 열리는 구조를 `workshop/02_final/antigravity_agent.py`와 비교합니다.
+2. 정답 파이프라인을 실행합니다:
+   ```bash
+   python3 workshop/02_final/antigravity_agent.py --check
+   python3 workshop/02_final/main.py
+   ```
+3. API 키 없이 로컬 모델로 실행하려면 `LiteRTAgentConfig` 또는 `LocalOpenAIAgentConfig`를 활용할 수 있습니다.
+4. 자동 검증 스크립트로 전체 링크, 룰/스킬, 코드 동작을 한 번에 점검합니다:
+   ```bash
+   python3 scripts/verify_workshop.py .
+   ```
+
+## 예상 출력 결과
+- `[Antigravity CLI & SDK Verified]` 및 `All Workshop Harness Integrity Tests PASSED!`가 출력됩니다.
+""")
+            else:
+                with open(labs_dir / "README.md", "w", encoding="utf-8") as f:
+                    f.write(f"""# {topic} - Google Antigravity (`agy` CLI & Python SDK) Lab Guide
+
+Step-by-step hands-on guide for **{topic}**.
+Edit files in `workshop/01_starter/` (`GEMINI.md`, `.gemini/skills/workshop-helper/SKILL.md`, `antigravity_agent.py`), and refer to `workshop/02_final/` if you get stuck.
+
+---
+
+## Session Schedule ({duration_val} minutes total)
+
+- **Opening ({t_range['opening']})**: Antigravity App/IDE & `agy` CLI overview and environment check (`agy --version`, `./scripts/check_env.sh`)
+- **Lab 01 ({t_range['lab1']})**: `agy` CLI Workflows (`/plan`, `/grill-me`, `/diff`, `/compact`, `/usage`) & `GEMINI.md` Rules (`01_lab_agy_cli_and_rules.md`)
+- **Lab 02 ({t_range['lab2']})**: Custom `SKILL.md`, `agy mcp` & `/permissions` / `/plugin` (`02_lab_skills_mcp_and_plugins.md`)
+{break_line_en}- **Lab 03 ({t_range['lab3']})**: `google-antigravity` Python SDK (`LocalAgentConfig`, `CapabilitiesConfig`, Custom Tools) (`03_lab_antigravity_sdk_automation.md`)
+- **Wrap-Up ({t_range['qa']})**: Q&A and feedback survey
+
+---
+
+## Step-by-Step Labs
+
+1. **[Lab 01: agy CLI Workflows & GEMINI.md Rules](./01_lab_agy_cli_and_rules.md)**
+2. **[Lab 02: Custom SKILL.md, agy mcp & Plugins](./02_lab_skills_mcp_and_plugins.md)**
+3. **[Lab 03: google-antigravity Python SDK Automation & Verification](./03_lab_antigravity_sdk_automation.md)**
+""")
+                with open(labs_dir / "01_lab_agy_cli_and_rules.md", "w", encoding="utf-8") as f:
+                    f.write(f"""# Lab 01: `agy` CLI Workflows & `GEMINI.md` Rules
+
+## Objective
+Run `agy` CLI, practice core slash commands (`/plan`, `/grill-me`, `/diff`, `/compact`, `/usage`), and author project rules in `workshop/01_starter/GEMINI.md`.
+
+## Instructions
+1. Verify installation with `agy --version`, launch `agy`, and check model availability with `/usage` (default workshop model: `{default_cloud_model}`).
+2. Run `/plan` or `/grill-me` before editing code, then inspect edits with `/diff`.
+3. Complete `TODO [Lab 01]` inside `workshop/01_starter/GEMINI.md` to define test commands and `.env` secret guardrails.
+4. Run the starter smoke check:
+   ```bash
+   python3 workshop/01_starter/antigravity_agent.py --check
+   ```
+
+## Expected Output
+- `[Antigravity Starter Check OK]` with `gemini_md_exists: true`.
+""")
+                with open(labs_dir / "02_lab_skills_mcp_and_plugins.md", "w", encoding="utf-8") as f:
+                    f.write("""# Lab 02: Custom `SKILL.md`, `agy mcp` & Plugins
+
+## Objective
+Author a reusable custom `SKILL.md` with YAML frontmatter, inspect MCP configuration via `agy mcp`, and manage `/permissions` and `/plugin`.
+
+## Instructions
+1. Open `workshop/01_starter/.gemini/skills/workshop-helper/SKILL.md` and complete `TODO [Lab 02]`.
+2. Inside `agy`, run `/agy-customizations` and `/learn` to inspect active rules and skills.
+3. Run `agy mcp` in the terminal to inspect bidirectional MCP server sync with the Antigravity desktop App, and review `/permissions` and `/plugin`.
+4. Compare with `workshop/02_final/.gemini/skills/workshop-helper/SKILL.md` and re-run `--check`.
+
+## Expected Output
+- `skill_frontmatter_valid: true` and passing `antigravity_agent.py --check`.
+""")
+                with open(labs_dir / "03_lab_antigravity_sdk_automation.md", "w", encoding="utf-8") as f:
+                    f.write("""# Lab 03: `google-antigravity` Python SDK Automation & Verification
+
+## Objective
+Build programmatic agent workflows using `Agent`, `LocalAgentConfig`, `CapabilitiesConfig`, and custom tools (`lookup_service_slo`), then verify the full workshop.
+
+## Instructions
+1. Inspect how `LocalAgentConfig` defaults to read-only mode in `workshop/01_starter/antigravity_agent.py` and compare with `CapabilitiesConfig()` usage in `workshop/02_final/antigravity_agent.py`.
+2. Run the final reference solution:
+   ```bash
+   python3 workshop/02_final/antigravity_agent.py --check
+   python3 workshop/02_final/main.py
+   ```
+3. For API-key-free local inference, note `LiteRTAgentConfig` and `LocalOpenAIAgentConfig` alternatives.
+4. Run the automated workshop verifier:
+   ```bash
+   python3 scripts/verify_workshop.py .
+   ```
+
+## Expected Output
+- `[Antigravity CLI & SDK Verified]` and `All Workshop Harness Integrity Tests PASSED!`.
 """)
         else:
             if final_lang == "ko":
