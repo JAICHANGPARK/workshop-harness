@@ -49,7 +49,7 @@ def _resolve_provider_config(stack: list, model_name: str = None) -> dict:
     )
     wants_adk = any(k in stack for k in ["adk", "agents-cli", "google-adk", "google-agents-cli"])
     wants_gemini = (
-        any(k in stack for k in ["gemini", "google", "vertex", "flutter", "android", "genui", "a2ui", "gemini-live", "image-gen", "nano-banana"])
+        any(k in stack for k in ["gemini", "google", "vertex", "flutter", "android", "genui", "a2ui", "gemini-live", "image-gen", "nano-banana", "antigravity", "agy-cli", "antigravity-sdk"])
         or model_lower.startswith("gemini-")
         or wants_adk
         or (not wants_claude and not wants_openai)
@@ -219,9 +219,23 @@ def parse_natural_prompt(prompt: str) -> dict:
             ]
         )
     )
+    has_antigravity = (
+        _has_ascii_kw("antigravity|agy|agy-cli|antigravity-sdk|google-antigravity")
+        or any(k in lower for k in ["안티그래비티", "안티 그래비티", "アンチグラビティ"])
+    )
+    has_antigravity_sdk = has_antigravity and (
+        _has_ascii_kw("antigravity-sdk|google-antigravity")
+        or any(k in lower for k in ["antigravity sdk", "안티그래비티 sdk", "python sdk", "파이썬 sdk"])
+    )
+    has_agy_cli = has_antigravity and (
+        not has_antigravity_sdk
+        or _has_ascii_kw("agy|agy-cli|cli")
+        or any(k in lower for k in ["사용법", "가이드", "워크플로", "커맨드", "슬래시", "스킬"])
+    )
     has_gemini = (
         explicit_provider == "google-gemini"
         or (detected_model or "").startswith("gemini-")
+        or (has_antigravity and not has_claude and not has_openai)
         or _has_ascii_kw("gemini|carbon|neon|hydrogen|argon")
         or any(
             k in lower
@@ -475,6 +489,12 @@ def parse_natural_prompt(prompt: str) -> dict:
         stack_items.append("mcp")
     if has_image_gen:
         stack_items.append("image-gen")
+    if has_antigravity:
+        stack_items.append("antigravity")
+        if has_agy_cli:
+            stack_items.append("agy-cli")
+        if has_antigravity_sdk:
+            stack_items.append("antigravity-sdk")
 
     seen_stack = []
     for s in stack_items:
@@ -536,6 +556,12 @@ def parse_natural_prompt(prompt: str) -> dict:
             slug_parts.append("terra")
     elif is_adk:
         slug_parts.append("adk")
+    elif has_antigravity:
+        slug_parts.append("antigravity")
+        if has_antigravity_sdk:
+            slug_parts.append("sdk")
+        if has_agy_cli:
+            slug_parts.append("cli")
     elif has_gemma_or_local:
         if has_embedding_gemma and not (_has_ascii_kw("gemma4") or "gemma 4" in lower or "젬마 4" in lower):
             slug_parts.append("embeddinggemma2")
@@ -581,6 +607,7 @@ def parse_natural_prompt(prompt: str) -> dict:
         "sonnet", "opus", "fable", "haiku", "sol", "astra", "terra", "luna", "carbon", "neon", "hydrogen", "argon",
         "nano", "banana", "nanobanana", "image", "images", "generation", "editing", "png", "transparent", "layer", "layers",
         "realtime", "sunburst", "flare", "cyber", "rosalind",
+        "antigravity", "agy", "cli", "sdk",
     }
     ascii_tokens = re.findall(r"[a-zA-Z][a-zA-Z0-9]{2,}", lower)
     extra_added = 0

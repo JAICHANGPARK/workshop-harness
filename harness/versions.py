@@ -27,6 +27,7 @@ DEFAULT_SDK_VERSIONS: Dict[str, Dict[str, str]] = {
         "pydantic": "2.10.0",
         "requests": "2.32.0",
         "pillow": "11.1.0",
+        "google-antigravity": "0.1.0",
     },
     "npm": {
         "@google/genai": "3.6.1",
