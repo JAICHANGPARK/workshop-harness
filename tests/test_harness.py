@@ -1100,6 +1100,77 @@ class TestWorkshopHarness(unittest.TestCase):
         self.assertIn("gpt-image-2.6-sunburst", fixed_legacy)
         self.assertIn("gpt-6.2-sol", fixed_legacy)
 
+    def test_24_antigravity_cli_and_sdk_workshop_harness(self):
+        """Verify Google Antigravity App/IDE, agy CLI, Rules/Skills, and Python SDK workshop generation."""
+        # 1. Natural language routing (KO CLI guide + EN Python SDK & MCP)
+        ko_route = harness_cli.parse_natural_prompt("안티그래비티 사용법과 agy CLI 핸즈온 워크숍 자료 만들어줘")
+        self.assertEqual(ko_route["lang"], "ko")
+        ko_stack = ko_route["stack"].split(",")
+        self.assertIn("antigravity", ko_stack)
+        self.assertIn("agy-cli", ko_stack)
+        self.assertIn("antigravity", ko_route["name"])
+        self.assertEqual(ko_route["model"], "gemini-4-hydrogen")
+
+        en_route = harness_cli.parse_natural_prompt("Build a 90 min Google Antigravity Python SDK and MCP workshop")
+        self.assertEqual(en_route["duration"], 90)
+        en_stack = en_route["stack"].split(",")
+        self.assertIn("antigravity", en_stack)
+        self.assertIn("antigravity-sdk", en_stack)
+        self.assertIn("mcp", en_stack)
+        self.assertIn("antigravity", en_route["name"])
+
+        # 2. Full 9-step natural language generation for Antigravity & agy CLI
+        project_dir = harness_cli.generate_from_prompt(
+            "안티그래비티 사용법과 agy CLI 워크숍 만들어줘",
+            target_dir=str(self.temp_dir),
+            live_versions=False,
+        )
+        for rel in [
+            "workshop/01_starter/antigravity_agent.py",
+            "workshop/02_final/antigravity_agent.py",
+            "workshop/01_starter/main.py",
+            "workshop/02_final/main.py",
+            "workshop/01_starter/GEMINI.md",
+            "workshop/02_final/GEMINI.md",
+            "workshop/01_starter/.gemini/skills/workshop-helper/SKILL.md",
+            "workshop/02_final/.gemini/skills/workshop-helper/SKILL.md",
+            "workshop/03_labs/01_lab_agy_cli_and_rules.md",
+            "workshop/03_labs/02_lab_skills_mcp_and_plugins.md",
+            "workshop/03_labs/03_lab_antigravity_sdk_automation.md",
+        ]:
+            self.assertTrue((project_dir / rel).exists(), f"Missing expected file: {rel}")
+
+        setup_md = (project_dir / "SETUP_GUIDE.md").read_text(encoding="utf-8")
+        self.assertIn("antigravity.google/cli/install.sh", setup_md)
+        self.assertIn("agy --version", setup_md)
+
+        prompt_pack_md = (project_dir / "prompt-pack" / "README.md").read_text(encoding="utf-8")
+        for tok in ["/plan", "/compact", "/learn", "agy mcp"]:
+            self.assertIn(tok, prompt_pack_md)
+
+        runbook_md = (project_dir / "RUNBOOK.md").read_text(encoding="utf-8")
+        slides_md = (project_dir / "output" / "slides" / "slides.md").read_text(encoding="utf-8")
+        self.assertIn("agy", runbook_md)
+        self.assertIn("GEMINI.md", runbook_md)
+        self.assertIn("agy", slides_md)
+        self.assertNotIn("\u2014", runbook_md)
+        self.assertNotIn("\u2014", slides_md)
+
+        self.assertTrue(harness_cli.doctor_workshop(str(project_dir)))
+        self.assertTrue(harness_cli.test_workshop(str(project_dir)))
+
+        # 3. Direct Antigravity Python SDK scaffolding includes google-antigravity dependency
+        sdk_dir = harness_cli.init_workshop(
+            name="ag-sdk-lab",
+            topic="Google Antigravity Python SDK Agent",
+            target_dir=str(self.temp_dir),
+            stack_str="python,antigravity,antigravity-sdk",
+            live_versions=False,
+        )
+        pyproject = (sdk_dir / "pyproject.toml").read_text(encoding="utf-8")
+        self.assertIn("google-antigravity>=", pyproject)
+        self.assertTrue(harness_cli.test_workshop(str(sdk_dir)))
+
 
 if __name__ == "__main__":
     unittest.main()
