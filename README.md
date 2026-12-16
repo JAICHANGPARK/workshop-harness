@@ -7,7 +7,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![uv Powered](https://img.shields.io/badge/python%20package%20manager-uv-de1f88.svg)](https://astral.sh/uv)
 [![Python 3.9+](https://img.shields.io/badge/python-3.9+-blue.svg)](https://www.python.org/downloads/)
-[![Antigravity Skills](https://img.shields.io/badge/Antigravity-22%20Agent%20Skills-purple.svg)](https://github.com/JAICHANGPARK)
+[![Antigravity Skills](https://img.shields.io/badge/Antigravity-24%20Agent%20Skills-purple.svg)](https://github.com/JAICHANGPARK)
 [![Release](https://img.shields.io/badge/release-v2026.11.13-green.svg)](https://github.com/JAICHANGPARK/workshop-harness/releases)
 
 Languages: [English](./README.md) | [Korean](./README_KR.md) | [Japanese](./README_JA.md) | [Chinese](./README_ZH.md)
@@ -19,7 +19,7 @@ Languages: [English](./README.md) | [Korean](./README_KR.md) | [Japanese](./READ
 
 ## Overview
 
-Workshop Harness is an AI Agent Harness, 22-Skill Suite, and CLI Automation Toolkit powered by **Astral uv**. It is designed for event organizers, speakers, and TAs orchestrating technical workshops, Build with AI (BWAI) events, DevFests, and hands-on coding labs.
+Workshop Harness is an AI Agent Harness, 24-Skill Suite, and CLI Automation Toolkit powered by **Astral uv**. It is designed for event organizers, speakers, and TAs orchestrating technical workshops, Build with AI (BWAI) events, DevFests, and hands-on coding labs.
 
 It standardizes the proven architecture and operational battle-tested workflows from real-world events including:
 - [Build with AI Seoul 2026](https://github.com/JAICHANGPARK/2026-bwai-seoul)
@@ -199,10 +199,11 @@ uv run harness_cli.py init --name "adk-kotlin-lab" --topic "Kotlin Multi-Agent S
 uv run harness_cli.py init --name "adk-ts-lab" --topic "TypeScript Multi-Agent Systems with Google ADK" --stack "typescript,adk"
 uv run harness_cli.py init --name "adk-polyglot-lab" --topic "Polyglot Multi-Language Google ADK Workshop" --stack "adk,polyglot,agents-cli"
 
-# 3b. Multi-Provider Anthropic Claude (Sonnet 5.5 / Opus 5.5 / Fable 5.2) & OpenAI (GPT-6.1 Sol / GPT-6 Astra) Workshops
+# 3b. Multi-Provider Anthropic Claude (Sonnet 5.5 / Opus 5.5 / Fable 5.2) & OpenAI (GPT-6.2 Sol / GPT-6.3 Astra) & Antigravity Workshops
 uv run harness_cli.py init --name "claude-agent-lab" --topic "Agentic Workflows with Claude Sonnet 5.5" --stack "python,claude" --model "claude-sonnet-5-5"
-uv run harness_cli.py init --name "openai-responses-lab" --topic "Structured Agents with OpenAI GPT-6.1 Sol" --stack "python,openai" --model "gpt-6.1-sol"
+uv run harness_cli.py init --name "openai-responses-lab" --topic "Structured Agents with OpenAI GPT-6.2 Sol" --stack "python,openai" --model "gpt-6.2-sol"
 uv run harness_cli.py init --name "adk-claude-lab" --topic "Multi-Provider ADK Agents with LiteLlm" --stack "python,adk,claude" --model "claude-sonnet-5-5"
+uv run harness_cli.py init --name "antigravity-cli-lab" --topic "Google Antigravity agy CLI and Python SDK" --stack "python,antigravity,agy-cli,antigravity-sdk"
 
 # 4. Android Jetpack Compose GenAI Workshop Initialization
 uv run harness_cli.py init --name "android-gemini-lab" --topic "Android GenAI with Jetpack Compose" --stack "android"

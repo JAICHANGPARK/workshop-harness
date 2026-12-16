@@ -11,7 +11,7 @@ This repository provides seamless integration for all AI Coding Agents including
 `workshop-harness` is an AI Agent Harness, Skill Suite, and CLI Automation Toolkit for technical workshops (Build with AI, DevFest, community coding labs).
 
 - **CLI Automation**: `python3 harness_cli.py` (backed by modular `harness/` core package)
-- **23 Agent Skills**: Located under `skills/*/SKILL.md`
+- **24 Agent Skills**: Located under `skills/*/SKILL.md`
 - **Document Templates**: Located under `templates/doc-templates/`
 
 ---
@@ -60,6 +60,7 @@ This repository provides seamless integration for all AI Coding Agents including
 | *"Build an MCP Server and Google ADK multi-agent workshop"* | `workshop-web-researcher` ➔ `adk-workshop-builder` | 1. Web search latest `mcp` (`FastMCP`) & `google-adk[mcp]` (`MCPToolset`)<br>2. `python3 harness_cli.py prompt "Build an MCP Server and Google ADK multi-agent workshop"` |
 | *"Build a Gemini 4 Live real-time voice/video workshop"* | `workshop-web-researcher` ➔ `hands-on-curriculum-builder` | 1. Web search latest `gemini-4-live` & `google-genai >= 3.2.0` (`thinking_level`, `send_context_update`)<br>2. `python3 harness_cli.py prompt "Build a Gemini 4 Live real-time voice workshop"` |
 | *"나노 바나나 3로 이미지 생성 워크숍 만들어줘"* | `workshop-web-researcher` ➔ `image-gen-workshop-builder` | 1. Web search latest `gemini-nano-banana-3` & `google-genai >= 3.8.0` (`interactions.create` `v1beta`)<br>2. `python3 harness_cli.py prompt "나노 바나나 3로 이미지 생성 워크숍 만들어줘"` |
+| *"안티그래비티 사용법과 agy CLI 워크숍 만들어줘"* / *"Build Google Antigravity SDK workshop"* | `workshop-web-researcher` ➔ `antigravity-workshop-builder` | 1. Web search latest `antigravity.google/docs/cli` & `google-antigravity` SDK<br>2. `python3 harness_cli.py prompt "안티그래비티 사용법과 agy CLI 워크숍 만들어줘"` |
 | *"Build Android Jetpack Compose GenAI workshop with android CLI"* | `workshop-web-researcher` ➔ `android-workshop-builder` | 1. Web search latest `com.google.genai` SDK & `android` CLI<br>2. `python3 harness_cli.py prompt "Build Android Jetpack Compose GenAI workshop"` |
 | *"Build Flutter GenUI and A2UI dynamic surface workshop"* | `workshop-web-researcher` ➔ `flutter-workshop-builder` + `a2ui-workshop-builder` | 1. Web search latest Flutter `genui` & `google_generative_ai`<br>2. `python3 harness_cli.py prompt "Build Flutter GenUI and A2UI dynamic surface workshop"` |
 | *"List or audit workshop AI models and upgrade legacy tags"* | `workshop-web-researcher` | `python3 harness_cli.py list-models` / `python3 harness_cli.py audit-models --target <dir> --fix` |
@@ -167,7 +168,7 @@ python3 harness_cli.py build-slides --target my-bwai-workshop
 
 ---
 
-## 📁 23 Agent Skills Index
+## 📁 24 Agent Skills Index
 
 When handling user requests, reference the specific skill instructions in `skills/`:
 
@@ -194,6 +195,7 @@ When handling user requests, reference the specific skill instructions in `skill
 21. [`skills/agents-cli-workshop-builder/SKILL.md`](skills/agents-cli-workshop-builder/SKILL.md)
 22. [`skills/eli5/SKILL.md`](skills/eli5/SKILL.md)
 23. [`skills/image-gen-workshop-builder/SKILL.md`](skills/image-gen-workshop-builder/SKILL.md)
+24. [`skills/antigravity-workshop-builder/SKILL.md`](skills/antigravity-workshop-builder/SKILL.md)
 
 ---
 

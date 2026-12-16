@@ -41,6 +41,7 @@ This repository provides native compatibility with **Anthropic Claude Code CLI**
 | *"Claude 최신 모델로 멀티 에이전트 워크숍 만들어줘"* / *"OpenAI GPT로 실습 만들어줘"* | Read `skills/workshop-web-researcher/SKILL.md` ➔ `skills/workshop-scaffolder/SKILL.md` | Run `python3 harness_cli.py prompt "<user prompt>"` (auto-infers provider, model & runs full 9-step build) |
 | *"Build Google ADK & agents-cli multi-agent lifecycle workshop"* | Read `skills/adk-workshop-builder/SKILL.md` + `skills/agents-cli-workshop-builder/SKILL.md` | Run `python3 harness_cli.py prompt "Build Google ADK & agents-cli multi-agent lifecycle workshop"` |
 | *"나노 바나나 3로 이미지 생성 워크숍 만들어줘"* | Read `skills/image-gen-workshop-builder/SKILL.md` | Run `python3 harness_cli.py prompt "나노 바나나 3로 이미지 생성 워크숍 만들어줘"` |
+| *"안티그래비티 사용법과 agy CLI 워크숍 만들어줘"* / *"Build Google Antigravity SDK workshop"* | Read `skills/antigravity-workshop-builder/SKILL.md` | Run `python3 harness_cli.py prompt "안티그래비티 사용법과 agy CLI 워크숍 만들어줘"` |
 | *"Build Android Jetpack Compose GenAI workshop with android CLI"* | Read `skills/android-workshop-builder/SKILL.md` | Run `python3 harness_cli.py prompt "Build Android Jetpack Compose GenAI workshop"` |
 | *"Build Flutter GenUI and A2UI dynamic surface workshop"* | Read `skills/flutter-workshop-builder/SKILL.md` + `skills/a2ui-workshop-builder/SKILL.md` | Run `python3 harness_cli.py prompt "Build Flutter GenUI and A2UI dynamic surface workshop"` |
 | *"List or audit workshop AI models and upgrade legacy tags"* | Read `skills/workshop-web-researcher/SKILL.md` | Run `python3 harness_cli.py list-models` or `python3 harness_cli.py audit-models --target <dir> --fix` |
@@ -55,7 +56,7 @@ This repository provides native compatibility with **Anthropic Claude Code CLI**
 
 ---
 
-## 📁 23 Specialized Agent Skills Index
+## 📁 24 Specialized Agent Skills Index
 
 Claude Code should inspect these Markdown skills whenever relevant:
 
@@ -82,6 +83,7 @@ Claude Code should inspect these Markdown skills whenever relevant:
 21. [`skills/agents-cli-workshop-builder/SKILL.md`](skills/agents-cli-workshop-builder/SKILL.md)
 22. [`skills/eli5/SKILL.md`](skills/eli5/SKILL.md)
 23. [`skills/image-gen-workshop-builder/SKILL.md`](skills/image-gen-workshop-builder/SKILL.md)
+24. [`skills/antigravity-workshop-builder/SKILL.md`](skills/antigravity-workshop-builder/SKILL.md)
 
 ---
 

@@ -47,6 +47,16 @@ flowchart TD
     Img1 --> Img2 --> Img3
 ```
 
+### Google Antigravity App, `agy` CLI & Python SDK Track
+```mermaid
+flowchart TD
+    Ag1["Lab 01: agy CLI Workflows & GEMINI.md Rules (15-20 min)<br>Install agy, check /usage (gemini-4-hydrogen), practice /plan, /grill-me, /diff"]
+    Ag2["Lab 02: Custom SKILL.md, agy mcp & Plugins (25-30 min)<br>Author .gemini/skills/*/SKILL.md, run /agy-customizations, agy mcp, /permissions"]
+    Ag3["Lab 03: google-antigravity Python SDK & Verification (30-35 min)<br>Configure LocalAgentConfig, CapabilitiesConfig, custom tools & verify_workshop.py"]
+
+    Ag1 --> Ag2 --> Ag3
+```
+
 ---
 
 ## Starter vs Final Code Separation Guidelines
