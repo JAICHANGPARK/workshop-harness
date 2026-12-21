@@ -82,13 +82,15 @@ class TestWorkshopHarness(unittest.TestCase):
             'MODEL_I = "gpt-5.6-terra"\n'
             'MODEL_J = "gemma2:9b"\n'
             'MODEL_K = "gemma4:e12b"\n'
-            'MODEL_L = "embeddinggemma:300m"\n',
+            'MODEL_L = "embeddinggemma:300m"\n'
+            'MODEL_M = "gemini-4-helium"\n',
             encoding="utf-8",
         )
         self.assertFalse(harness_cli.audit_models(str(self.temp_dir), fix=False))
         self.assertTrue(harness_cli.audit_models(str(self.temp_dir), fix=True))
         updated_text = sample_py.read_text(encoding="utf-8")
-        self.assertIn("gemini-4-hydrogen", updated_text)
+        self.assertIn("gemini-helium", updated_text)
+        self.assertNotIn("gemini-4-helium", updated_text)
         self.assertIn("gemini-4-carbon", updated_text)
         self.assertIn("gpt-6-luna", updated_text)
         self.assertIn("gemini-omni-1.2-flash", updated_text)
@@ -1109,7 +1111,7 @@ class TestWorkshopHarness(unittest.TestCase):
         self.assertIn("antigravity", ko_stack)
         self.assertIn("agy-cli", ko_stack)
         self.assertIn("antigravity", ko_route["name"])
-        self.assertEqual(ko_route["model"], "gemini-4-hydrogen")
+        self.assertEqual(ko_route["model"], "gemini-helium")
 
         en_route = harness_cli.parse_natural_prompt("Build a 90 min Google Antigravity Python SDK and MCP workshop")
         self.assertEqual(en_route["duration"], 90)
@@ -1170,6 +1172,39 @@ class TestWorkshopHarness(unittest.TestCase):
         pyproject = (sdk_dir / "pyproject.toml").read_text(encoding="utf-8")
         self.assertIn("google-antigravity>=", pyproject)
         self.assertTrue(harness_cli.test_workshop(str(sdk_dir)))
+
+    def test_25_gemini_helium_routing_and_normalization(self):
+        """Verify Gemini Helium (gemini-helium) routing, gemini-4-helium normalization, and Hydrogen retention."""
+        ko_route = harness_cli.parse_natural_prompt("Gemini 4 헬륨으로 핸즈온 워크숍 만들어줘")
+        self.assertEqual(ko_route["model"], "gemini-helium")
+        self.assertEqual(ko_route["lang"], "ko")
+
+        norm_route = harness_cli.parse_natural_prompt("Build a workshop using gemini-4-helium")
+        self.assertEqual(norm_route["model"], "gemini-helium")
+
+        hydrogen_route = harness_cli.parse_natural_prompt("Gemini 4 Hydrogen으로 실습 만들어줘")
+        self.assertEqual(hydrogen_route["model"], "gemini-4-hydrogen")
+
+        check_dir = self.temp_dir / "helium_audit"
+        check_dir.mkdir(parents=True, exist_ok=True)
+        bad_file = check_dir / "bad.py"
+        bad_file.write_text('MODEL = "gemini-4-helium"\nPREV = "gemini-4-hydrogen"\n', encoding="utf-8")
+        self.assertFalse(harness_cli.audit_models(str(check_dir), fix=False))
+        self.assertTrue(harness_cli.audit_models(str(check_dir), fix=True))
+        fixed_text = bad_file.read_text(encoding="utf-8")
+        self.assertIn('MODEL = "gemini-helium"', fixed_text)
+        self.assertIn('PREV = "gemini-4-hydrogen"', fixed_text)
+        self.assertTrue(harness_cli.audit_models(str(check_dir), fix=False))
+
+        helium_dir = harness_cli.init_workshop(
+            name="gemini-helium-lab",
+            topic="Gemini 4 헬륨 에이전트 실습",
+            target_dir=str(self.temp_dir),
+            live_versions=False,
+        )
+        manifest = json.loads((helium_dir / "workshop.json").read_text(encoding="utf-8"))
+        self.assertEqual(manifest["models"]["cloud"], "gemini-helium")
+        self.assertTrue(harness_cli.test_workshop(str(helium_dir)))
 
 
 if __name__ == "__main__":
