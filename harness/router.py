@@ -236,13 +236,14 @@ def parse_natural_prompt(prompt: str) -> dict:
         explicit_provider == "google-gemini"
         or (detected_model or "").startswith("gemini-")
         or (has_antigravity and not has_claude and not has_openai)
-        or _has_ascii_kw("gemini|carbon|neon|hydrogen|argon")
+        or _has_ascii_kw("gemini|carbon|neon|helium|hydrogen|argon")
         or any(
             k in lower
             for k in [
                 "제미나이",
                 "카본",
                 "네온",
+                "헬륨",
                 "하이드로젠",
                 "아르곤",
                 "나노 바나나",
@@ -251,6 +252,8 @@ def parse_natural_prompt(prompt: str) -> dict:
                 "nano-banana",
                 "nanobanana",
                 "ネオン",
+                "ヘリウム",
+                "氦",
             ]
         )
     )
@@ -377,6 +380,10 @@ def parse_natural_prompt(prompt: str) -> dict:
                 detected_model = MODEL_REGISTRY["google-gemini"]["flagship_reasoning"]
             elif _has_ascii_kw("neon") or "네온" in lower or "ネオン" in lower:
                 detected_model = MODEL_REGISTRY["google-gemini"]["mid_tier_reasoning"]
+            elif _has_ascii_kw("helium") or any(k in lower for k in ["헬륨", "ヘリウム", "氦"]):
+                detected_model = MODEL_REGISTRY["google-gemini"]["default_workhorse"]
+            elif _has_ascii_kw("hydrogen") or "하이드로젠" in lower:
+                detected_model = MODEL_REGISTRY["google-gemini"]["prev_workhorse"]
             elif _has_ascii_kw("argon") or "아르곤" in lower:
                 detected_model = MODEL_REGISTRY["google-gemini"]["enterprise_reasoning"]
             elif "live" in lower or "라이브" in lower or "음성" in lower or "실시간 통역" in lower:
@@ -604,7 +611,7 @@ def parse_natural_prompt(prompt: str) -> dict:
         "latest", "new", "model", "models", "python", "claude", "anthropic", "openai", "gpt",
         "chatgpt", "gemini", "gemma", "gemma4", "embeddinggemma", "translategemma", "functiongemma",
         "medgemma", "shieldgemma", "google", "adk", "mcp", "fastmcp", "live", "flutter", "android", "genui", "a2ui",
-        "sonnet", "opus", "fable", "haiku", "sol", "astra", "terra", "luna", "carbon", "neon", "hydrogen", "argon",
+        "sonnet", "opus", "fable", "haiku", "sol", "astra", "terra", "luna", "carbon", "neon", "helium", "hydrogen", "argon",
         "nano", "banana", "nanobanana", "image", "images", "generation", "editing", "png", "transparent", "layer", "layers",
         "realtime", "sunburst", "flare", "cyber", "rosalind",
         "antigravity", "agy", "cli", "sdk",

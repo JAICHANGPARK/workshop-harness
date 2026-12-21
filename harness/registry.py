@@ -11,12 +11,13 @@ from pathlib import Path
 HARNESS_ROOT = Path(__file__).resolve().parent.parent
 TEMPLATES_DIR = HARNESS_ROOT / "templates"
 
-# 2026 Frontier & Open-Weight Model Registry (Verified November 2026)
+# 2026 Frontier & Open-Weight Model Registry (Verified December 2026)
 MODEL_REGISTRY = {
     "google-gemini": {
         "flagship_reasoning": "gemini-4-carbon",
         "mid_tier_reasoning": "gemini-4-neon",
-        "default_workhorse": "gemini-4-hydrogen",
+        "default_workhorse": "gemini-helium",
+        "prev_workhorse": "gemini-4-hydrogen",
         "enterprise_reasoning": "gemini-4-argon",
         "fast_multimodal_flash": "gemini-3.8-flash",
         "high_throughput_lite": "gemini-3.5-flash-lite",
@@ -101,17 +102,18 @@ MODEL_REGISTRY = {
 
 # Deprecated / Retired Model & SDK Patterns -> 2026 Modern Replacements
 DEPRECATED_MODEL_REPLACEMENTS = {
-    "gemini-1.5-flash": "gemini-4-hydrogen",
+    "gemini-1.5-flash": "gemini-helium",
     "gemini-1.5-pro": "gemini-4-carbon",
-    "gemini-2.0-flash": "gemini-4-hydrogen",
+    "gemini-2.0-flash": "gemini-helium",
     "gemini-2.0-flash-live": "gemini-4-live",
-    "gemini-2.5-flash": "gemini-4-hydrogen",
+    "gemini-2.5-flash": "gemini-helium",
     "gemini-2.5-pro": "gemini-4-carbon",
     "gemini-2.5-flash-lite": "gemini-3.5-flash-lite",
     "gemini-2.5-flash-native-audio-preview-12-2025": "gemini-4-live",
-    "gemini-3.1-flash": "gemini-4-hydrogen",
+    "gemini-3.1-flash": "gemini-helium",
     "gemini-3.1-pro": "gemini-4-carbon",
-    "gemini-3.7-flash": "gemini-4-hydrogen",
+    "gemini-3.7-flash": "gemini-helium",
+    "gemini-4-helium": "gemini-helium",
     "gemini-3.8-live": "gemini-4-live",
     "gemini-3.8-live-extended-thinking": "gemini-4-live",
     "gemini-3.5-live-translate-preview": "gemini-4-live-translate",
