@@ -54,7 +54,17 @@ Before scaffolding, verify current `agy` CLI flags, model names, and `google-ant
 - **Session & Context**: `/resume`, `/fork`, `/compact`, `/rewind`, `/btw`, `/diff`
 - **Customizations, MCP & Quota**: `/learn`, `/agy-customizations`, `/plugin`, `/permissions`, `/config` (`/settings`), `/usage`, `/logout`, `agy mcp`
 
-### 4. `google-antigravity` Python SDK (`pip install google-antigravity`, Python 3.10+)
+### 4. Orchestrator vs Swarm Mode (`/swarm`)
+
+| Dimension | Orchestrator (Model Selector / `/model`) | Swarm Mode (`/swarm`) |
+|---|---|---|
+| **Trigger** | Model selector / `/model` option (not a slash command) | `/swarm` slash command |
+| **Architecture** | Single conversation thread: planner (`gemini-4-neon` / `gemini-4-carbon`) alternates with executor (`gemini-helium`) | Coordinator spawns multiple parallel worker/verifier agents with a shared board and isolated Git worktrees (`share` / `branch`) |
+| **Primary Goal** | Preserve frontier reasoning quality while saving quota and speeding up one task | Maximize throughput via parallelism across independent modules |
+| **Best For** | Single-context refactors, multi-file features, deep debugging | Multi-service upgrades, parallel API + UI + test implementation |
+| **Combining Both** | Select `Orchestrator` as the base model, then run `/swarm` so each parallel worker uses planner-executor pairing |
+
+### 5. `google-antigravity` Python SDK (`pip install google-antigravity`, Python 3.10+)
 - `LocalAgentConfig` defaults to **read-only mode** for safety; pass `capabilities=CapabilitiesConfig()` only when write or execution tools are required.
 - Key imports: `from google.antigravity import Agent, LocalAgentConfig, CapabilitiesConfig, ToolContext`
 - API-key-free local fallbacks: `LiteRTAgentConfig` (on-device LiteRT) and `LocalOpenAIAgentConfig` (Ollama / LM Studio).
