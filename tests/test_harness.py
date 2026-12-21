@@ -1147,14 +1147,25 @@ class TestWorkshopHarness(unittest.TestCase):
         self.assertIn("agy --version", setup_md)
 
         prompt_pack_md = (project_dir / "prompt-pack" / "README.md").read_text(encoding="utf-8")
-        for tok in ["/plan", "/compact", "/learn", "agy mcp"]:
+        for tok in ["/plan", "/compact", "/learn", "agy mcp", "Orchestrator", "/swarm"]:
             self.assertIn(tok, prompt_pack_md)
+
+        faq_md = (project_dir / "docs" / "20-faq.md").read_text(encoding="utf-8")
+        eli5_md = (project_dir / "docs" / "eli5-concept-cheat-sheet.md").read_text(encoding="utf-8")
+        lab2_md = (project_dir / "workshop" / "03_labs" / "02_lab_skills_mcp_and_plugins.md").read_text(encoding="utf-8")
+        for doc_text in (faq_md, eli5_md, lab2_md):
+            self.assertIn("Orchestrator", doc_text)
+            self.assertIn("/swarm", doc_text)
 
         runbook_md = (project_dir / "RUNBOOK.md").read_text(encoding="utf-8")
         slides_md = (project_dir / "output" / "slides" / "slides.md").read_text(encoding="utf-8")
         self.assertIn("agy", runbook_md)
         self.assertIn("GEMINI.md", runbook_md)
+        self.assertIn("Orchestrator", runbook_md)
+        self.assertIn("/swarm", runbook_md)
         self.assertIn("agy", slides_md)
+        self.assertIn("Orchestrator", slides_md)
+        self.assertIn("/swarm", slides_md)
         self.assertNotIn("\u2014", runbook_md)
         self.assertNotIn("\u2014", slides_md)
 
