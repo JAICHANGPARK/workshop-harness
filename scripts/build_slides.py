@@ -279,7 +279,7 @@ def generate_slides(target_dir: str, output_dir: str = None, export_pdf: bool = 
                 if has_openai_realtime
                 else "Lab 02: previous_interaction_id 멀티턴 이미지 편집 및 해상도 제어"
                 if has_image
-                else "Lab 02: 커스텀 Skill, agy mcp 및 플러그인 관리"
+                else "Lab 02: 커스텀 Skill, agy mcp 및 Orchestrator vs /swarm"
                 if has_antigravity
                 else "Lab 02: Structured Output 및 Tool Calling"
             ),
@@ -318,7 +318,7 @@ def generate_slides(target_dir: str, output_dir: str = None, export_pdf: bool = 
                 if has_openai_realtime
                 else "Lab 02: Multi-Turn Editing (previous_interaction_id) & Resolution Control"
                 if has_image
-                else "Lab 02: Custom SKILL.md, agy mcp & Plugins"
+                else "Lab 02: Custom SKILL.md, agy mcp & Orchestrator vs /swarm"
                 if has_antigravity
                 else "Lab 02: Structured Outputs & Tool Integration"
             ),

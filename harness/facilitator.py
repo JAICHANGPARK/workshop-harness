@@ -197,8 +197,8 @@ def render_runbook(
                     )
                 elif has_antigravity:
                     timeline_lines.append(
-                        f"### {r}: Lab 01 - `agy` CLI 워크플로(`/plan`, `/grill-me`, `/diff`) 및 `GEMINI.md` ({b['minutes']}분)\n"
-                        f"- **Facilitator**: `agy --version`, `/usage` 모델 확인(`{default_cloud_model}`), `/plan` + `/grill-me` 워크플로를 라이브로 시연합니다.\n"
+                        f"### {r}: Lab 01 - `agy` CLI 워크플로(`/plan`, `/grill-me`, `Orchestrator`) 및 `GEMINI.md` ({b['minutes']}분)\n"
+                        f"- **Facilitator**: `agy --version`, `/usage` 모델 확인(`{default_cloud_model}`), 단일 세션 `/plan` + `/grill-me` 및 `Orchestrator` 모델 선택을 라이브로 시연합니다.\n"
                         f"- **TA**: `agy` PATH 누락 시 셸 재로드(`source ~/.zshrc`), 사내 프록시 차단 시 Antigravity 앱 또는 Codespaces 전환을 지원합니다."
                     )
                 else:
@@ -228,8 +228,8 @@ def render_runbook(
                     )
                 elif has_antigravity:
                     timeline_lines.append(
-                        f"### {r}: Lab 02 - 커스텀 `SKILL.md`, `agy mcp` 및 `/permissions`·`/plugin` ({b['minutes']}분)\n"
-                        f"- **Facilitator**: `.gemini/skills/workshop-helper/SKILL.md` 작성, `/agy-customizations`, `agy mcp` 양방향 동기화를 시연합니다.\n"
+                        f"### {r}: Lab 02 - 커스텀 `SKILL.md`, `agy mcp` 및 `Orchestrator` vs `/swarm` ({b['minutes']}분)\n"
+                        f"- **Facilitator**: `.gemini/skills/workshop-helper/SKILL.md` 작성, `/agy-customizations`, `agy mcp` 양방향 동기화, 그리고 `Orchestrator`(단일 세션 페어링) vs `/swarm`(병렬 Git 워크트리) 차이를 시연합니다.\n"
                         f"- **TA**: YAML 프론트매터(`name`, `description`) 오타를 점검하고 지연 참가자는 `workshop/02_final`로 합류시킵니다."
                     )
                 else:
@@ -347,8 +347,8 @@ def render_runbook(
                 )
             elif has_antigravity:
                 timeline_lines.append(
-                    f"### {r}: Lab 01 - `agy` CLI Workflows (`/plan`, `/grill-me`, `/diff`) & `GEMINI.md` Rules ({b['minutes']} min)\n"
-                    f"- **Facilitator**: Demo `agy --version`, `/usage` (`{default_cloud_model}`), `/plan`, `/grill-me`, and `workshop/01_starter/GEMINI.md`.\n"
+                    f"### {r}: Lab 01 - `agy` CLI Workflows (`/plan`, `/grill-me`, `Orchestrator`) & `GEMINI.md` Rules ({b['minutes']} min)\n"
+                    f"- **Facilitator**: Demo `agy --version`, `/usage` (`{default_cloud_model}`), single-session `/plan` + `/grill-me`, `Orchestrator` model selection, and `workshop/01_starter/GEMINI.md`.\n"
                     f"- **TA**: Reload shell (`source ~/.zshrc`) on missing `agy` PATH, or route proxy-blocked laptops to Antigravity App / Codespaces."
                 )
             else:
@@ -366,8 +366,8 @@ def render_runbook(
                 )
             elif has_antigravity:
                 timeline_lines.append(
-                    f"### {r}: Lab 02 - Custom `SKILL.md`, `agy mcp` & `/permissions` / `/plugin` ({b['minutes']} min)\n"
-                    f"- **Facilitator**: Demo `.gemini/skills/workshop-helper/SKILL.md`, `/agy-customizations`, and `agy mcp` bidirectional sync.\n"
+                    f"### {r}: Lab 02 - Custom `SKILL.md`, `agy mcp` & `Orchestrator` vs `/swarm` ({b['minutes']} min)\n"
+                    f"- **Facilitator**: Demo `.gemini/skills/workshop-helper/SKILL.md`, `/agy-customizations`, `agy mcp` bidirectional sync, and `Orchestrator` (single-thread pairing) vs `/swarm` (parallel Git worktrees).\n"
                     f"- **TA**: Verify YAML frontmatter (`name`, `description`) and jump blocked attendees to `workshop/02_final`."
                 )
             else:

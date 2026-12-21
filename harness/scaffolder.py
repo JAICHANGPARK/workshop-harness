@@ -790,6 +790,11 @@ Decompose the scene into separate, pixel-registered full-canvas PNG layers:
 ## Q4. `google-antigravity` Python SDK에서 파일 수정 툴이 차단됩니다.
 - **원인**: `LocalAgentConfig`는 보안을 위해 기본적으로 **읽기 전용(Read-Only)** 모드로 동작합니다.
 - **해결**: 파일 편집이나 명령 실행이 필요한 에이전트는 `CapabilitiesConfig()`를 명시적으로 전달해 쓰기 권한을 열어주세요. API 키 없이 로컬 모델만 쓰려면 `LiteRTAgentConfig` 또는 `LocalOpenAIAgentConfig`를 사용할 수 있습니다.
+
+## Q5. `Orchestrator` 모드와 `/swarm` (스웜 모드)는 무엇이 다른가요?
+- **`Orchestrator` (모델 선택 / `/model` 옵션)**: 슬래시 커맨드가 아니라 **단일 대화 스레드** 안에서 플래너(`gemini-4-neon` 또는 `gemini-4-carbon`)와 실행자(`gemini-helium`) 두 모델이 계획-실행-재계획 루프를 주고받는 페어링 모드입니다. 하나의 컨텍스트 안에서 프론티어급 추론 품질을 유지하면서 속도를 높이고 쿼터 소모를 줄일 때 적합합니다.
+- **`/swarm` (슬래시 커맨드)**: 현재 세션을 코디네이터로 전환해 여러 독립 워커/검증 에이전트를 **병렬 스폰**하는 모드입니다. 공유 보드와 **격리된 Git 워크트리(`share`/`branch`)**를 사용해 파일 충돌 없이 대규모 마이그레이션이나 다중 모듈 작업을 동시 처리할 때 적합합니다.
+- **조합 사용 팁**: 기본 모델로 `Orchestrator`를 선택한 상태에서 `/swarm`을 호출하면, 각 병렬 워커도 플래너-실행자 페어링으로 동작해 대규모 병렬 작업에서 추론 품질과 쿼터 효율을 함께 챙길 수 있습니다.
 """,
                 encoding="utf-8",
             )
@@ -813,7 +818,27 @@ Decompose the scene into separate, pixel-registered full-canvas PNG layers:
 
 ---
 
-## 2. 워크플로 프롬프트 예시 (`/plan` + `/grill-me`)
+## 2. Orchestrator vs Swarm (`/swarm`) 비교 및 선택 가이드
+
+| 구분 | Orchestrator (모델 선택 / `/model`) | Swarm 모드 (`/swarm`) |
+|---|---|---|
+| **호출 방식** | 슬래시 커맨드가 아닌 **모델 선택기 / `/model`** 옵션 | **`/swarm` 슬래시 커맨드** |
+| **동작 구조** | **단일 대화 스레드**에서 플래너(`gemini-4-neon`/`gemini-4-carbon`)와 실행자(`gemini-helium`)가 계획-실행-재계획 루프를 교대 수행 | 코디네이터가 여러 워커/검증 에이전트를 **병렬 스폰**, 공유 보드와 **격리된 Git 워크트리(`share`/`branch`)** 사용 |
+| **핵심 목적** | 단일 작업의 추론 품질 유지 + 속도 향상 및 **쿼터 절감** | 독립 모듈·다중 서비스 작업의 **병렬 처리 속도 극대화** |
+| **적합한 작업** | 단일 컨텍스트 리팩터링, 다중 파일 기능 구현, 원인 디버깅 | 패키지 동시 업그레이드, API + UI + 테스트 병렬 구현 |
+| **조합 사용** | 기본 모델로 `Orchestrator`를 고른 뒤 `/swarm`을 호출하면 각 병렬 워커도 플래너-실행자 페어링으로 동작 |
+
+```text
+# Swarm 모드 실행 예시 (독립 모듈 병렬 처리)
+/swarm 아래 3개 독립 작업을 격리된 워크트리로 병렬 구현하고, 마지막에 검증 워커로 통합 테스트해줘:
+1. API 스키마 및 엔드포인트 모듈 업데이트
+2. UI 컴포넌트 연동
+3. 단위 테스트 작성 및 pytest 실행
+```
+
+---
+
+## 3. 워크플로 프롬프트 예시 (`/plan` + `/grill-me`)
 
 ```text
 /plan 이 프로젝트에 대해 아래 요구사항을 만족하는 구현 계획을 세워줘:
@@ -824,7 +849,7 @@ Decompose the scene into separate, pixel-registered full-canvas PNG layers:
 
 ---
 
-## 3. 커스텀 `SKILL.md` YAML 프론트매터 템플릿
+## 4. 커스텀 `SKILL.md` YAML 프론트매터 템플릿
 
 ```markdown
 ---
@@ -840,7 +865,7 @@ description: Antigravity 워크숍 환경 점검, 스모크 테스트, 체크리
 
 ---
 
-## 4. `google-antigravity` Python SDK 기본 패턴
+## 5. `google-antigravity` Python SDK 기본 패턴
 
 ```python
 from google.antigravity import Agent, LocalAgentConfig, CapabilitiesConfig
@@ -1185,6 +1210,11 @@ python3 workshop/01_starter/antigravity_agent.py --check
 ## Q4. Why are file write tools blocked in `google-antigravity` Python SDK?
 - **Cause**: `LocalAgentConfig` runs **read-only by default** for safety.
 - **Fix**: Pass `capabilities=CapabilitiesConfig()` when write or shell execution tools are required. For API-key-free local inference, use `LiteRTAgentConfig` or `LocalOpenAIAgentConfig`.
+
+## Q5. What is the difference between `Orchestrator` and `/swarm`?
+- **`Orchestrator` (Model Selector / `/model`)**: Not a slash command. Runs **within a single conversation thread**, passing control back and forth between a planner (`gemini-4-neon` or `gemini-4-carbon`) and an executor (`gemini-helium`) to preserve frontier reasoning quality while improving speed and lowering token quota usage.
+- **`/swarm` (Slash Command)**: Converts the current session into a coordinator that spawns multiple independent worker and verifier agents **in parallel**, using a shared board and **isolated Git worktrees (`share`/`branch`)** so concurrent edits never conflict.
+- **Using Both Together**: Selecting `Orchestrator` as the base model and then invoking `/swarm` lets each parallel worker benefit from planner-executor pairing on its own branch.
 """,
             encoding="utf-8",
         )
@@ -1208,7 +1238,27 @@ Copy-pasteable `agy` CLI slash commands, `GEMINI.md` / `SKILL.md` templates, and
 
 ---
 
-## 2. Planning Workflow Prompt (`/plan` + `/grill-me`)
+## 2. Orchestrator vs Swarm (`/swarm`) Comparison & Decision Guide
+
+| Dimension | Orchestrator (Model Selector / `/model`) | Swarm Mode (`/swarm`) |
+|---|---|---|
+| **Trigger** | **Model selector / `/model`** option (not a slash command) | **`/swarm` slash command** |
+| **Architecture** | **Single conversation thread**: planner (`gemini-4-neon`/`gemini-4-carbon`) hands off execution to `gemini-helium` and re-plans if blocked | Coordinator spawns **multiple parallel workers/verifiers** with a shared board and **isolated Git worktrees (`share`/`branch`)** |
+| **Primary Goal** | Keep frontier reasoning quality while **saving quota and speeding up** one task | Maximize throughput via **parallelism** across independent modules |
+| **Best For** | Single-context refactors, multi-file features, deep debugging | Multi-service upgrades, parallel API + UI + tests implementation |
+| **Combining Both** | Select `Orchestrator` as base model, then run `/swarm` so each parallel worker uses planner-executor pairing |
+
+```text
+# Swarm Mode Example (Parallel Independent Tracks)
+/swarm Implement these 3 independent tracks in isolated worktrees, then verify integration:
+1. Update API schema and endpoint handlers
+2. Wire UI components to the new schema
+3. Add unit tests and run pytest
+```
+
+---
+
+## 3. Planning Workflow Prompt (`/plan` + `/grill-me`)
 
 ```text
 /plan Create an implementation plan for this repository:
@@ -1219,7 +1269,7 @@ Copy-pasteable `agy` CLI slash commands, `GEMINI.md` / `SKILL.md` templates, and
 
 ---
 
-## 3. Custom `SKILL.md` YAML Frontmatter Template
+## 4. Custom `SKILL.md` YAML Frontmatter Template
 
 ```markdown
 ---
@@ -1235,7 +1285,7 @@ description: Verifies Antigravity workspace rules, skills, and smoke tests.
 
 ---
 
-## 4. `google-antigravity` Python SDK Quick Pattern
+## 5. `google-antigravity` Python SDK Quick Pattern
 
 ```python
 from google.antigravity import Agent, LocalAgentConfig, CapabilitiesConfig
@@ -1348,6 +1398,18 @@ If your Intel Mac experiences thermal throttling or high CPU load:
 - [OpenAI Platform API Keys](https://platform.openai.com/api-keys)
 """)
 
+    ag_eli5_rows_ko = (
+        "\n| **Orchestrator (듀얼 모델 페어링)** | 1명의 시니어 아키텍트와 빠른 실행 개발자가 같은 노트북에서 계획-실행을 번갈아 처리 | 단일 대화 스레드에서 플래너(`gemini-4-neon`/`gemini-4-carbon`)와 실행자(`gemini-helium`)가 제어권을 주고받으며 쿼터 효율 최적화 | `Lab 01 & Lab 02`에서 단일 세션 리팩터링에 `/plan`과 `Orchestrator` 비교 |"
+        "\n| **Swarm 모드 (`/swarm` 병렬 워커)** | 여러 명의 팀원이 각자 독립된 작업실(Git 워크트리)에서 API·UI·테스트를 동시에 만들고 보드에 진행 상황을 공유 | 코디네이터가 다수의 독립 워커/검증 에이전트를 병렬 스폰하고 공유 보드 및 `share`/`branch` 워크트리로 충돌 방지 | `Lab 02`에서 `Orchestrator` vs `/swarm` 비교 및 조합 패턴 확인 |"
+        if has_antigravity_stack
+        else ""
+    )
+    ag_eli5_rows_en = (
+        "\n| **Antigravity Orchestrator (Dual-Model Pairing)** | One senior architect and one fast implementer sharing one laptop, alternating between planning and coding | Single conversation thread passing control between planner (`gemini-4-neon`/`gemini-4-carbon`) and executor (`gemini-helium`) to save quota | Compare `/plan` + `Orchestrator` for single-session refactors in `Lab 01 & Lab 02` |"
+        "\n| **Antigravity Swarm Mode (`/swarm`)** | Several teammates working in separate rooms (Git worktrees) building API, UI, and tests in parallel while posting to a shared board | Coordinator spawns independent worker and verifier agents in parallel across isolated `share`/`branch` Git worktrees | Contrast `Orchestrator` vs `/swarm` and combining both in `Lab 02` |"
+        if has_antigravity_stack
+        else ""
+    )
     with open(project_dir / "docs" / "eli5-concept-cheat-sheet.md", "w", encoding="utf-8") as f:
         if final_lang == "ko":
             f.write(f"""# 핵심 AI 엔지니어링 개념 치트시트 (ELI5)
@@ -1367,7 +1429,7 @@ If your Intel Mac experiences thermal throttling or high CPU load:
 | **양자화 (Quantization, 4-bit)** | 두꺼운 겨울 패딩을 압축팩에 넣어 기내용 캐리어에 쏙 넣는 것 | 16-bit 부동소수점 가중치를 4-bit 정수로 압축해 메모리 점유율을 약 70% 절감 | 8GB RAM 노트북에서 `gemma4:e2b`를 사용해 OOM(메모리 부족 에러) 방지 |
 | **Structured Output (JSON 스키마 응답)** | 빈 종이 대신 칸이 정해진 신청서 양식을 주고 빈칸만 채우게 하는 것 | Pydantic / Zod 스키마에 맞춰 토큰 생성 결과를 고정된 JSON 구조로 강제 | `Lab 02`에서 정규식 파싱 없이 타입 안전하게 응답 처리 |
 | **RAG 파이프라인** | 시험 문제를 풀 때 관련 교재 페이지를 먼저 펼쳐 확인한 뒤 답을 쓰는 오픈북 시험 | 멀티모달 임베딩(`gemini-embedding-2` / 로컬 `{default_local_embedding_model}` 768차원)으로 관련 문서를 검색해 프롬프트에 주입 | 환각(Hallucination)을 줄이고 검증된 문서를 근거로 응답 생성 |
-| **멀티 에이전트 오케스트레이션** | 총괄 셰프(`{default_flagship_model}`)가 파트별 요리사(`{default_cloud_model}`)에게 업무를 나눠 맡기는 주방 | 루트 에이전트가 하위 전문 에이전트(Sub-agent)와 FunctionTool로 작업을 라우팅 | `Lab 02 & Lab 03`에서 서브 에이전트 라우팅과 Trajectory Eval(실행 경로 평가) 확인 |
+| **멀티 에이전트 오케스트레이션** | 총괄 셰프(`{default_flagship_model}`)가 파트별 요리사(`{default_cloud_model}`)에게 업무를 나눠 맡기는 주방 | 루트 에이전트가 하위 전문 에이전트(Sub-agent)와 FunctionTool로 작업을 라우팅 | `Lab 02 & Lab 03`에서 서브 에이전트 라우팅과 Trajectory Eval(실행 경로 평가) 확인 |{ag_eli5_rows_ko}
 
 ## 참고 문서
 - [Google Gemini API 공식 문서](https://ai.google.dev/gemini-api/docs)
@@ -1393,7 +1455,7 @@ This cheat sheet translates core AI engineering concepts into intuitive everyday
 | **Model Quantization (4-bit)** | Packing a winter jacket into a vacuum-sealed travel bag so it fits in a carry-on | Compressing 16-bit floating-point weights into 4-bit integers to reduce RAM usage by ~70% | Use `gemma4:e2b` on 8GB RAM laptops to prevent Out-Of-Memory (OOM) errors |
 | **Structured Outputs (JSON Schema)** | Handing someone a tax form with strict boxes instead of a blank sheet of paper | Constraining token sampling to match a typed schema (Pydantic / Zod / Data Class) | Parse LLM responses deterministically in `Lab 02` without regex |
 | **RAG (Retrieval-Augmented Generation)** | Taking an open-book exam where you look up the exact page before answering | Retrieving relevant document chunks via multimodal embeddings (`gemini-embedding-2` cloud / `{default_local_embedding_model}` local 768d MRL) and injecting them into the prompt | Ground model answers on verified workshop data |
-| **Multi-Agent Orchestration** | A head chef (`{default_flagship_model}`) delegating prep and plating to line cooks (`{default_cloud_model}`) | Coordinator routing tasks to specialized sub-agents and FunctionTools | Inspect sub-agent delegation and trajectory evaluation in `Lab 02 & Lab 03` |
+| **Multi-Agent Orchestration** | A head chef (`{default_flagship_model}`) delegating prep and plating to line cooks (`{default_cloud_model}`) | Coordinator routing tasks to specialized sub-agents and FunctionTools | Inspect sub-agent delegation and trajectory evaluation in `Lab 02 & Lab 03` |{ag_eli5_rows_en}
 
 ## References
 - [Google Gemini API Documentation](https://ai.google.dev/gemini-api/docs)
@@ -6847,7 +6909,7 @@ Split a generated scene into pixel-registered RGBA layers (`Layer 0` clean inpai
 
 ## 실습 순서
 1. `agy --version`으로 CLI 설치를 확인하고 `agy`를 실행해 로그인 상태와 `/usage` 모델 잔여량을 점검합니다. (기본 모델: `{default_cloud_model}`)
-2. `agy` 세션 안에서 `/plan` 또는 `/grill-me`로 구현 계획을 먼저 세운 뒤 `/diff`로 변경점을 확인해 봅니다.
+2. `agy` 세션 안에서 `/plan` 또는 `/grill-me`로 구현 계획을 먼저 세운 뒤 `/diff`로 변경점을 확인해 봅니다. 유료 플랜 사용자는 모델 선택(`/model`)에서 `Orchestrator`(플래너 `gemini-4-neon`/`gemini-4-carbon` + 실행자 `gemini-helium`) 단일 세션 페어링을 함께 확인합니다.
 3. `workshop/01_starter/GEMINI.md`의 `TODO [Lab 01]` 부분을 채워 테스트 명령어와 비밀키(`.env`) 보호 규칙을 추가합니다.
 4. 스타터 스모크 테스트를 실행합니다:
    ```bash
@@ -6858,16 +6920,17 @@ Split a generated scene into pixel-registered RGBA layers (`Layer 0` clean inpai
 - `[Antigravity Starter Check OK]`와 함께 `gemini_md_exists: true`가 출력됩니다.
 """)
                 with open(labs_dir / "02_lab_skills_mcp_and_plugins.md", "w", encoding="utf-8") as f:
-                    f.write("""# Lab 02: 커스텀 Skill(`SKILL.md`), `agy mcp` 및 플러그인 관리
+                    f.write("""# Lab 02: 커스텀 Skill(`SKILL.md`), `agy mcp` 및 `Orchestrator` vs `/swarm`
 
 ## 실습 목표
-재사용 가능한 커스텀 Skill(`SKILL.md`)을 작성하고, `agy mcp`를 통한 MCP 서버 연동과 `/permissions`, `/plugin` 설정 흐름을 익힙니다.
+재사용 가능한 커스텀 Skill(`SKILL.md`)을 작성하고, `agy mcp`를 통한 MCP 서버 연동과 `/permissions`, `/plugin` 설정 흐름, 그리고 `Orchestrator` vs `/swarm` 선택 기준을 익힙니다.
 
 ## 실습 순서
 1. `workshop/01_starter/.gemini/skills/workshop-helper/SKILL.md`를 열고 YAML 프론트매터(`name`, `description`)와 `TODO [Lab 02]` 절차를 완성합니다.
 2. `agy` CLI에서 `/agy-customizations`와 `/learn` 명령으로 스킬이 정상 인식되는지 확인합니다.
 3. 터미널에서 `agy mcp`를 실행해 Antigravity 데스크톱 앱과 양방향 동기화되는 MCP 설정 구조를 확인하고, `/permissions` 및 `/plugin`으로 권한과 플러그인을 점검합니다.
-4. `workshop/02_final/.gemini/skills/workshop-helper/SKILL.md`와 비교한 뒤 `--check`를 다시 실행합니다.
+4. `prompt-pack/README.md`의 **Orchestrator vs `/swarm` 비교표**를 확인합니다: 단일 대화 스레드 최적화는 `Orchestrator`, 다중 모듈 병렬 Git 워크트리 작업은 `/swarm`(두 가지 조합 사용 가능).
+5. `workshop/02_final/.gemini/skills/workshop-helper/SKILL.md`와 비교한 뒤 `--check`를 다시 실행합니다.
 
 ## 예상 출력 결과
 - `skill_frontmatter_valid: true`가 확인되고 `antigravity_agent.py --check`가 통과합니다.
@@ -6927,7 +6990,7 @@ Run `agy` CLI, practice core slash commands (`/plan`, `/grill-me`, `/diff`, `/co
 
 ## Instructions
 1. Verify installation with `agy --version`, launch `agy`, and check model availability with `/usage` (default workshop model: `{default_cloud_model}`).
-2. Run `/plan` or `/grill-me` before editing code, then inspect edits with `/diff`.
+2. Run `/plan` or `/grill-me` before editing code, then inspect edits with `/diff`. On paid plans, note how `/model` -> `Orchestrator` pairs `gemini-4-neon`/`gemini-4-carbon` with `gemini-helium` inside a single thread.
 3. Complete `TODO [Lab 01]` inside `workshop/01_starter/GEMINI.md` to define test commands and `.env` secret guardrails.
 4. Run the starter smoke check:
    ```bash
@@ -6938,16 +7001,17 @@ Run `agy` CLI, practice core slash commands (`/plan`, `/grill-me`, `/diff`, `/co
 - `[Antigravity Starter Check OK]` with `gemini_md_exists: true`.
 """)
                 with open(labs_dir / "02_lab_skills_mcp_and_plugins.md", "w", encoding="utf-8") as f:
-                    f.write("""# Lab 02: Custom `SKILL.md`, `agy mcp` & Plugins
+                    f.write("""# Lab 02: Custom `SKILL.md`, `agy mcp` & `Orchestrator` vs `/swarm`
 
 ## Objective
-Author a reusable custom `SKILL.md` with YAML frontmatter, inspect MCP configuration via `agy mcp`, and manage `/permissions` and `/plugin`.
+Author a reusable custom `SKILL.md` with YAML frontmatter, inspect MCP configuration via `agy mcp`, manage `/permissions` and `/plugin`, and understand when to pick `Orchestrator` vs `/swarm`.
 
 ## Instructions
 1. Open `workshop/01_starter/.gemini/skills/workshop-helper/SKILL.md` and complete `TODO [Lab 02]`.
 2. Inside `agy`, run `/agy-customizations` and `/learn` to inspect active rules and skills.
 3. Run `agy mcp` in the terminal to inspect bidirectional MCP server sync with the Antigravity desktop App, and review `/permissions` and `/plugin`.
-4. Compare with `workshop/02_final/.gemini/skills/workshop-helper/SKILL.md` and re-run `--check`.
+4. Review the **Orchestrator vs `/swarm` Comparison** in `prompt-pack/README.md` (single-thread dual-model pairing vs parallel isolated Git worktrees, and combining both for large-scale changes).
+5. Compare with `workshop/02_final/.gemini/skills/workshop-helper/SKILL.md` and re-run `--check`.
 
 ## Expected Output
 - `skill_frontmatter_valid: true` and passing `antigravity_agent.py --check`.
