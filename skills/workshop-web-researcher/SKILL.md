@@ -32,7 +32,7 @@ Before writing any code, README, setup guide, or prompt pack that references sof
 | **Google GenAI SDK** | `https://pypi.org/project/google-genai/` | `site:pypi.org google-genai latest SDK methods` | `google-genai>=3.8.0` (Python, default API `v1`, `v1beta` for Nano Banana 3 / Live), `@google/genai>=3.6.1` (TS/JS, Node.js 22+), `com.google.genai:google-genai:2.3.0` (Java 17+), `com.google.genai:google-genai-kotlin:2.3.0` (Kotlin/Android) |
 | **Google Agent Development Kit (ADK)** | `https://adk.dev` | `site:adk.dev OR site:github.com/google/adk-python` | `google-adk>=2.14.0`, `@google/adk>=2.5.0`, `google.golang.org/adk/v2@v2.1.0`, `com.google.adk:google-adk:1.15.0` (`adk web`, `adk run`, `adk eval`, `adk deploy`) |
 | **Google Agents CLI (`google-agents-cli`)** | `https://github.com/google/agents-cli` | `site:github.com/google/agents-cli setup eval deploy` | `google-agents-cli>=1.4.1` (`uvx google-agents-cli setup`, `npx skills add google/agents-cli`; 7 ADLC skills: `workflow`, `scaffold`, `adk-code`, `eval`, `deploy`, `publish`, `observability`) |
-| **Google Gemini 4 & 3.8 Frontier/Flash API** | `https://ai.google.dev/gemini-api/docs/models/gemini` | `site:ai.google.dev gemini-4-carbon gemini-4-neon gemini-4-hydrogen` | `gemini-4-carbon`, `gemini-4-neon`, `gemini-4-hydrogen`, `gemini-4-argon`, `gemini-3.8-flash`, `gemini-3.5-flash-lite`, `gemini-3.1-flash-lite` |
+| **Google Gemini 4 & 3.8 Frontier/Flash API** | `https://ai.google.dev/gemini-api/docs/models/gemini` | `site:ai.google.dev gemini-4-carbon gemini-4-neon gemini-helium gemini-4-hydrogen` | `gemini-4-carbon`, `gemini-4-neon`, `gemini-helium`, `gemini-4-hydrogen`, `gemini-4-argon`, `gemini-3.8-flash`, `gemini-3.5-flash-lite`, `gemini-3.1-flash-lite` |
 | **Google Gemini Live & Audio API** | `https://ai.google.dev/gemini-api/docs/live` | `site:ai.google.dev gemini-4-live gemini live api` | `gemini-4-live` (GA Dec 2, 2026), `gemini-4-live-translate`, `gemini-3.5-transcribe-live`, `gemini-3.8-flash-tts` (with Voice Remixing `POST /v1beta/voices`), `gemini-3.8-flash-lite-tts` |
 | **Google Gemini Image, Video & Embedding** | `https://ai.google.dev/gemini-api/docs/models/gemini` | `site:ai.google.dev gemini image video embedding` | `gemini-nano-banana-3` (flagship Dec 2026: alpha transparency, layer decomposition, 1K-8K), `gemini-nano-banana-2.1` (`gemini-3.1-flash-image`), `gemini-3.1-flash-lite-image`, `gemini-3-pro-image`, `gemini-omni-1.2-flash` (GA), `gemini-embedding-2` (GA) |
 | **Google Managed Agents** | `https://ai.google.dev/gemini-api/docs/managed-agents-quickstart` | `site:ai.google.dev antigravity deep research agent` | `antigravity-preview-09-2026`, `deep-research-preview-04-2026`, `deep-research-max-preview-04-2026` |
@@ -55,8 +55,9 @@ When researching technical topics, verify:
 1. **Google Gemini 4 & 3.8 Models (November 2026 Lineup)**:
    - **`gemini-4-carbon`** (GA Nov 2026, 1M unified context window): Flagship frontier reasoning model built for sustained agentic coding, multi-agent coordination (`root_agent`), scientific discovery, and cybersecurity defense. Supports adjustable `thinking_level` (`low`, `medium`, `high`).
    - **`gemini-4-neon`** (GA Nov 18, 2026, 1M unified context window): Mid-tier reasoning and coding workhorse adapted from Carbon, positioned between Hydrogen and Carbon for fast high-frequency reasoning, repo-level debugging, and lower operating cost. Supports adjustable `thinking_level` (`low`, `medium`, `high` [default], `xhigh`).
-   - **`gemini-4-hydrogen`** (GA Nov 2026, 1M input / up to 1M output context window): High-efficiency Gemini 4 workhorse optimized for rapid agentic execution, Search AI Mode query fan-out, everyday coding, and parallel sub-agent workers. Flat-priced across the full 1M context window and supports `thinking_level` (`low`, `medium`, `high`, `xhigh`; set `low` or `medium` on high-volume tasks to optimize output token spend).
-   - **Multi-Model Orchestrator Pattern**: Pair **`gemini-4-carbon`** as the deep coordinator/architect with **`gemini-4-hydrogen`** as high-speed parallel execution workers/verifiers.
+   - **`gemini-helium`** (GA Dec 18, 2026; exact API model ID is `gemini-helium` without a `4-` prefix): Efficiency-focused successor to `gemini-4-hydrogen` across Gemini API, Google AI Studio, Vertex AI, and Google Antigravity. Unified 1M context window (`1,048,576` tokens across input + thinking + output), `65,536` default synchronous output limit (up to 1M via background long-decode). Five configurable `thinking_level` values: `minimal` (new), `low`, `medium`, `high` (default), `xhigh`. Uses >40% fewer output tokens than Hydrogen at default settings at the same pricing tier (`$1.50/M` input, `$7.50/M` output including thinking tokens, `$0.075/M` implicit context caching; explicit caching not supported; 50% Batch/Flex discount).
+   - **`gemini-4-hydrogen`** (GA Nov 2026, superseded by `gemini-helium` as default workhorse; still active on Gemini API with no shutdown date announced yet): 1M input / up to 1M output context window, supports `thinking_level` (`low`, `medium`, `high`, `xhigh`).
+   - **Multi-Model Orchestrator Pattern**: Pair **`gemini-4-carbon`** (or **`gemini-4-neon`**) as the deep coordinator/architect with **`gemini-helium`** as high-speed parallel execution workers/verifiers.
    - **`gemini-4-argon`** (1M context window): Enterprise frontier reasoning model tailored for legal/financial analysis, software engineering, and security workflows.
    - **`gemini-3.8-flash`** (1M context window): Fast, cost-effective multimodal Flash model for high-frequency everyday applications, mobile/web UI streaming, and standard loops (`gemini-3.7-flash` is deprecated). Use `gemini-3.5-flash-lite` or `gemini-3.1-flash-lite` for ultra-low-cost, high-throughput tasks.
    - **Dynamic Active Model Discovery**: Always verify active endpoints programmatically via `client.models.list()` when building dynamic model selectors.
@@ -98,9 +99,9 @@ When researching technical topics, verify:
 
    client = genai.Client()
 
-   # Option A: Stateful Interactions API with Gemini 4 Hydrogen (Fast agentic workhorse)
+   # Option A: Stateful Interactions API with Gemini Helium (High-efficiency default workhorse)
    interaction = client.interactions.create(
-       model="gemini-4-hydrogen",
+       model="gemini-helium",
        input="Design a local RAG architecture with Gemma 4 and Gemini Embedding 2."
    )
    print(interaction.output_text)

@@ -42,8 +42,8 @@ Before scaffolding, verify current `agy` CLI flags, model names, and `google-ant
 - **Settings & Sync**: `~/.gemini/antigravity-cli/settings.json` syncs bidirectionally with the Antigravity desktop App (plugins, MCP servers, and preferences).
 
 ### 2. Models, Plans & Quota Guardrails
-- **Default Workshop Model**: `gemini-4-hydrogen` (available across all plans, including Free and unlicensed Workspace Starter Quota).
-- **Paid-Tier Models**: `gemini-4-neon`, `gemini-4-carbon`, and `Orchestrator` (planner `gemini-4-neon`/`gemini-4-carbon` paired with executor `gemini-4-hydrogen`).
+- **Default Workshop Model**: `gemini-helium` (available across all plans, including Free, Google AI Plus, Pro trials, and unlicensed Workspace Starter Quota; exact API ID has no `4-` prefix).
+- **Paid-Tier Models**: `gemini-4-neon`, `gemini-4-carbon`, and `Orchestrator` (planner `gemini-4-neon`/`gemini-4-carbon` paired with executor `gemini-helium`).
 - **Auth & Credits Accuracy**:
   - Supports Continue with Google (Personal or Google Workspace), Enterprise SSO (Workforce Identity Federation), and GCP Project (Gemini Enterprise / PAYG).
   - `/usage` checks active model availability and usage.

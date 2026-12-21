@@ -101,7 +101,7 @@ With a single CLI command or natural language prompt, Workshop Harness triggers 
 
 ```bash
 # One-Click Full Workshop Generation Across All 21 Skills
-uv run harness_cli.py generate-all --name "my-bwai-workshop" --topic "Local RAG with Gemma 4" --stack "python,ollama,docker" --model "gemini-4-hydrogen"
+uv run harness_cli.py generate-all --name "my-bwai-workshop" --topic "Local RAG with Gemma 4" --stack "python,ollama,docker" --model "gemini-helium"
 ```
 
 ---
@@ -184,7 +184,7 @@ Using Python 3.9+ and `uv`, you can manage workshops via the command-line interf
 
 ```bash
 # 1. One-Click Full Workshop Generation Across All 21 Skills
-uv run harness_cli.py generate-all --name "my-bwai-workshop" --topic "Local RAG with Gemma 4" --stack "python,ollama,docker" --model "gemini-4-hydrogen"
+uv run harness_cli.py generate-all --name "my-bwai-workshop" --topic "Local RAG with Gemma 4" --stack "python,ollama,docker" --model "gemini-helium"
 
 # 2. Inspect Verified 2026 Frontier & Open-Weight Models, Auto-Upgrade Legacy Model Tags, and Sanitize Markdown Typography (No Em Dash)
 uv run harness_cli.py list-models

@@ -9,7 +9,7 @@ description: Builds step-by-step hands-on lab curriculum (Lab 1, Lab 2, Lab 3), 
 Modularizes workshop content into sequential, timed hands-on labs (60 to 120 minutes total). Enforces a clean separation between starter scaffolding (`01_starter`), reference solutions (`02_final`), step-by-step lab guides (`03_labs/README.md`), and structured prompt engineering packs (`prompt-pack/README.md`).
 
 > **Mandatory Pre-Flight Web Research Protocol**:
-> Before generating any lab code or instructions, the agent **MUST** perform live web searches (`search_web` / `workshop-web-researcher`) to verify the latest SDK syntax (e.g. `google-genai >= 3.8.0`, `anthropic >= 2.17.0`, `openai >= 3.67.0` Responses API, `openai-agents >= 0.26.2`, current LangChain/Ollama versions, latest model tags like `gemini-4-carbon`, `gemini-4-neon`, `gemini-4-hydrogen`, `gemini-3.8-flash`, `gemini-4-live`, `gemini-4-live-translate`, `gemini-nano-banana-3`, `claude-fable-5-2`, `claude-opus-5-5`, `claude-sonnet-5-5`, `gpt-6.3-astra`, `gpt-6.2-sol`, `gpt-6.1-terra`, `gpt-live-1.1`, `gpt-realtime-2.1`, `gemma4`) and ensure zero deprecated code.
+> Before generating any lab code or instructions, the agent **MUST** perform live web searches (`search_web` / `workshop-web-researcher`) to verify the latest SDK syntax (e.g. `google-genai >= 3.8.0`, `anthropic >= 2.17.0`, `openai >= 3.67.0` Responses API, `openai-agents >= 0.26.2`, current LangChain/Ollama versions, latest model tags like `gemini-4-carbon`, `gemini-4-neon`, `gemini-helium`, `gemini-4-hydrogen`, `gemini-3.8-flash`, `gemini-4-live`, `gemini-4-live-translate`, `gemini-nano-banana-3`, `claude-fable-5-2`, `claude-opus-5-5`, `claude-sonnet-5-5`, `gpt-6.3-astra`, `gpt-6.2-sol`, `gpt-6.1-terra`, `gpt-live-1.1`, `gpt-realtime-2.1`, `gemma4`) and ensure zero deprecated code.
 
 ---
 
@@ -50,7 +50,7 @@ flowchart TD
 ### Google Antigravity App, `agy` CLI & Python SDK Track
 ```mermaid
 flowchart TD
-    Ag1["Lab 01: agy CLI Workflows & GEMINI.md Rules (15-20 min)<br>Install agy, check /usage (gemini-4-hydrogen), practice /plan, /grill-me, /diff"]
+    Ag1["Lab 01: agy CLI Workflows & GEMINI.md Rules (15-20 min)<br>Install agy, check /usage (gemini-helium), practice /plan, /grill-me, /diff"]
     Ag2["Lab 02: Custom SKILL.md, agy mcp & Plugins (25-30 min)<br>Author .gemini/skills/*/SKILL.md, run /agy-customizations, agy mcp, /permissions"]
     Ag3["Lab 03: google-antigravity Python SDK & Verification (30-35 min)<br>Configure LocalAgentConfig, CapabilitiesConfig, custom tools & verify_workshop.py"]
 
