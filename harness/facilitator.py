@@ -37,7 +37,7 @@ def build_session_timeline(duration_minutes: int) -> list:
 def get_stack_commands(
     stack: list,
     primary_api_key_env: str = "GEMINI_API_KEY",
-    default_cloud_model: str = "gemini-4-hydrogen",
+    default_cloud_model: str = "gemini-helium",
     default_local_model: str = "gemma4:e4b",
 ) -> dict:
     """Return stack-aware starter/final/verify/extra commands for runbooks, cheatsheets, and slides."""
@@ -316,7 +316,7 @@ def render_runbook(
 
 | 현장 상황 | 원인 | 즉시 대응 방법 |
 | :--- | :--- | :--- |
-| **HTTP 429 (Rate Limit)** | 행사장 공용 와이파이 동일 공인 IP 동시 호출 또는 무료 티어 RPM 초과 | 호출 간격(1-2초) 안내, 경량 모델(`gemini-4-hydrogen` / `gemini-3.8-flash`) 또는 로컬 Ollama(`{default_local_model}`)로 즉시 전환 |
+| **HTTP 429 (Rate Limit)** | 행사장 공용 와이파이 동일 공인 IP 동시 호출 또는 무료 티어 RPM 초과 | 호출 간격(1-2초) 안내, 경량 모델(`gemini-helium` / `gemini-3.8-flash`) 또는 로컬 Ollama(`{default_local_model}`)로 즉시 전환 |
 | **HTTP 403 / Quota Exceeded** | 유료 모델(`{default_cloud_model}`, `{default_flagship_model}`) 사용 시 결제 수단(Billing) 미등록 | {"`image_studio.py --check` 오프라인 폴백 또는 `gemini-nano-banana-2.1` / `gemini-3.1-flash-lite-image` 전환" if has_image else "사전 배포한 크레딧 쿠폰 적용 또는 무료 티어 지원 모델/로컬 모델로 전환"} |
 | **1인당 예상 API 비용** | {"레이어 분해 시 레이어별 개별 이미지 과금" if has_image else "60-120분 실습 기준 평균 20-40회 요청"} | {"`image_size=\"2K\"`, `timeout=300_000` 고정 및 레이어 3-4개 이하로 제한" if has_image else "1인당 약 USD 0.05 - 0.30 수준 (50명 기준 총 USD 15 이내, 캐싱/경량 모델 병행 시 더 절감)"} |
 
@@ -442,7 +442,7 @@ def render_runbook(
 
 | Incident | Root Cause | Immediate Mitigation |
 | :--- | :--- | :--- |
-| **HTTP 429 (Rate Limit)** | Shared venue NAT IP burst or free-tier RPM limit | Stagger requests by 1-2s, switch to fast tier (`gemini-4-hydrogen` / `gemini-3.8-flash`) or local Ollama (`{default_local_model}`) |
+| **HTTP 429 (Rate Limit)** | Shared venue NAT IP burst or free-tier RPM limit | Stagger requests by 1-2s, switch to fast tier (`gemini-helium` / `gemini-3.8-flash`) or local Ollama (`{default_local_model}`) |
 | **HTTP 403 / Quota Exceeded** | Paid model (`{default_cloud_model}`, `{default_flagship_model}`) called without billing enabled | {"Run `image_studio.py --check` offline fallback or switch to `gemini-nano-banana-2.1` / `gemini-3.1-flash-lite-image`" if has_image else "Redeem workshop credit coupon or switch to free-tier / local fallback model"} |
 | **Estimated Cost per Attendee** | {"Each decomposed layer bills as 1 output image" if has_image else "20-40 requests across a 60-120 min session"} | {"Keep workshop runs at `image_size=\"2K\"`, `timeout=300_000`, and 3-4 layers max" if has_image else "~USD 0.05 - 0.30 per attendee (~USD 15 total for 50 attendees)"} |
 
@@ -474,7 +474,7 @@ def _build_ta_playbook_rows(stack: list, default_local_model: str, lang: str) ->
             "| `Permission denied` (`./scripts/check_env.sh`) | 실행 권한 누락 | `chmod +x scripts/*.sh && ./scripts/check_env.sh` |",
             "| PowerShell `running scripts is disabled` | Windows 실행 정책 차단 | `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass` |",
             "| `API key not found` / `401 Unauthorized` | `.env` 미생성 또는 미로딩 | `cp .env.sample .env` 후 키 입력, `set -a && source .env && set +a` |",
-            f"| `429 Too Many Requests` (Rate Limit) | 공용 IP 동시 호출 / 무료 티어 한도 | 2초 대기 후 재시도, 또는 `gemini-4-hydrogen` / 로컬 Ollama(`{default_local_model}`) 전환 |",
+            f"| `429 Too Many Requests` (Rate Limit) | 공용 IP 동시 호출 / 무료 티어 한도 | 2초 대기 후 재시도, 또는 `gemini-helium` / 로컬 Ollama(`{default_local_model}`) 전환 |",
             "| `403 Permission Denied` / `Quota Exceeded` | 유료 모델 Billing 미등록 | 크레딧 코드 등록 또는 무료 티어/로컬 모델로 전환 |",
             "| `SSL: CERTIFICATE_VERIFY_FAILED` | 사내 보안 프록시/방화벽 | 개인 모바일 핫스팟 또는 GitHub Codespaces 사용 안내 |",
         ]
@@ -492,7 +492,7 @@ def _build_ta_playbook_rows(stack: list, default_local_model: str, lang: str) ->
         if has_antigravity:
             rows.extend([
                 "| `command not found: agy` / 설치 차단 | PATH 미반영 또는 사내 프록시 차단 | `source ~/.zshrc` 재로드, Antigravity 앱 또는 Codespaces 전환 |",
-                "| `Gemini 4 Neon` / `/credits` 불가 | 무료/Workspace 플랜 차이 | 기본 모델 `gemini-4-hydrogen` 사용 (Workspace 크레딧은 `gemini.admin.google.com`) |",
+                "| `Gemini 4 Neon` / `/credits` 불가 | 무료/Workspace 플랜 차이 | 기본 모델 `gemini-helium` 사용 (Workspace 크레딧은 `gemini.admin.google.com`) |",
                 "| `google-antigravity` SDK 쓰기 차단 | `LocalAgentConfig` 읽기 전용 기본값 | `CapabilitiesConfig()` 전달 또는 `antigravity_agent.py --check` 확인 |",
             ])
         if is_ts:
@@ -514,7 +514,7 @@ def _build_ta_playbook_rows(stack: list, default_local_model: str, lang: str) ->
         "| `Permission denied` (`./scripts/check_env.sh`) | Missing execute bit | `chmod +x scripts/*.sh && ./scripts/check_env.sh` |",
         "| PowerShell `running scripts is disabled` | Windows ExecutionPolicy | `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass` |",
         "| `API key not found` / `401 Unauthorized` | Missing or unloaded `.env` | `cp .env.sample .env`, add key, run `set -a && source .env && set +a` |",
-        f"| `429 Too Many Requests` (Rate Limit) | Shared venue IP burst / free tier | Wait 2s and retry, or switch to `gemini-4-hydrogen` / local Ollama(`{default_local_model}`) |",
+        f"| `429 Too Many Requests` (Rate Limit) | Shared venue IP burst / free tier | Wait 2s and retry, or switch to `gemini-helium` / local Ollama(`{default_local_model}`) |",
         "| `403 Permission Denied` / `Quota Exceeded` | Paid model without billing enabled | Apply credit code or switch to free-tier / local fallback model |",
         "| `SSL: CERTIFICATE_VERIFY_FAILED` | Corporate firewall / proxy | Switch to mobile hotspot or GitHub Codespaces |",
     ]
@@ -532,7 +532,7 @@ def _build_ta_playbook_rows(stack: list, default_local_model: str, lang: str) ->
     if has_antigravity:
         rows.extend([
             "| `command not found: agy` / blocked | PATH not reloaded or corporate proxy | Run `source ~/.zshrc`, or switch to Antigravity App / Codespaces |",
-            "| `Gemini 4 Neon` / `/credits` unavailable | Free or Workspace plan scope | Default to `gemini-4-hydrogen` (Workspace credits live in `gemini.admin.google.com`) |",
+            "| `Gemini 4 Neon` / `/credits` unavailable | Free or Workspace plan scope | Default to `gemini-helium` (Workspace credits live in `gemini.admin.google.com`) |",
             "| `google-antigravity` write blocked | `LocalAgentConfig` read-only default | Pass `CapabilitiesConfig()` or run `antigravity_agent.py --check` |",
         ])
     if is_ts:

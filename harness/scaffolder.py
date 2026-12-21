@@ -1429,7 +1429,7 @@ This cheat sheet translates core AI engineering concepts into intuitive everyday
 """
     agent_rules_footer = f"""
 4. **2026 Frontier Model & SDK Currency**:
-   - Use verified 2026 SDKs (`google-genai >= {py_v["google-genai"]}`, `anthropic >= {py_v["anthropic"]}`, `openai >= {py_v["openai"]}`, `google-adk >= {py_v["google-adk"]}`) and active model tags (`{default_cloud_model}`, `{default_flagship_model}`, `gemini-4-neon`, `gemini-4-hydrogen`, `gemini-4-carbon`, `gemini-4-live`, `gemini-4-live-translate`, `claude-fable-5-2`, `claude-opus-5-5`, `claude-sonnet-5-5`, `gpt-6.3-astra`, `gpt-6.2-sol`, `gpt-6.1-terra`, `gpt-live-1.1`, `gpt-realtime-2.1`, `{default_local_model}`).
+   - Use verified 2026 SDKs (`google-genai >= {py_v["google-genai"]}`, `anthropic >= {py_v["anthropic"]}`, `openai >= {py_v["openai"]}`, `google-adk >= {py_v["google-adk"]}`) and active model tags (`{default_cloud_model}`, `{default_flagship_model}`, `gemini-4-neon`, `gemini-helium`, `gemini-4-hydrogen`, `gemini-4-carbon`, `gemini-4-live`, `gemini-4-live-translate`, `claude-fable-5-2`, `claude-opus-5-5`, `claude-sonnet-5-5`, `gpt-6.3-astra`, `gpt-6.2-sol`, `gpt-6.1-terra`, `gpt-live-1.1`, `gpt-realtime-2.1`, `{default_local_model}`).
    - Never use deprecated `google-generativeai` or retired legacy model tags.
 
 ## References
@@ -1848,7 +1848,7 @@ class _GenUIWorkshopPageState extends State<GenUIWorkshopPage> {
   void initState() {
     super.initState();
     _model = GenerativeModel(
-      model: 'gemini-4-hydrogen',
+      model: 'gemini-helium',
       apiKey: _apiKey.isNotEmpty ? _apiKey : 'DEMO_KEY',
       systemInstruction: Content.system(
         'You are an A2UI (Agent-to-User Interface) generator. When users request recommendations, '
@@ -2079,7 +2079,7 @@ Initialize the Flutter project with `google_generative_ai` and configure API key
 2. Initialize `GenerativeModel` in `lib/main.dart`:
    ```dart
    const apiKey = String.fromEnvironment('GEMINI_API_KEY');
-   final model = GenerativeModel(model: 'gemini-4-hydrogen', apiKey: apiKey);
+   final model = GenerativeModel(model: 'gemini-helium', apiKey: apiKey);
    ```
 3. Run the app on Flutter Web (or connected device):
    ```bash
@@ -2319,7 +2319,7 @@ import androidx.compose.ui.Modifier
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // TODO [Lab 01]: Initialize Google GenAI Kotlin client with BuildConfig.GEMINI_API_KEY (gemini-4-hydrogen)
+        // TODO [Lab 01]: Initialize Google GenAI Kotlin client with BuildConfig.GEMINI_API_KEY (gemini-helium)
         // TODO [Lab 02]: Connect ChatViewModel StateFlow for reactive UDF and Structured Outputs
         // TODO [Lab 03]: Integrate CameraX multimodal capture and AppFunctions on-device shortcut
         setContent {
@@ -2352,7 +2352,7 @@ class MainActivity : ComponentActivity() {
                     Column(modifier = Modifier.padding(16.dp)) {
                         Text("Android GenAI & Jetpack Compose Final Solution", style = MaterialTheme.typography.headlineSmall)
                         Spacer(modifier = Modifier.height(12.dp))
-                        Text("Connected to Google GenAI SDK (gemini-4-hydrogen)")
+                        Text("Connected to Google GenAI SDK (gemini-helium)")
                     }
                 }
             }
@@ -2406,7 +2406,7 @@ Implement reactive unidirectional data flow (UDF) using Android ViewModel and St
 ## Instructions
 1. Create `ChatViewModel.kt` with `StateFlow<ChatUiState>`.
 2. Connect `ChatViewModel` to `MainActivity.kt` via Compose `viewModel()`.
-3. Configure `gemini-4-hydrogen` (or `gemini-3.8-flash`) with JSON output schema for structured response parsing.
+3. Configure `gemini-helium` (or `gemini-3.8-flash`) with JSON output schema for structured response parsing.
 
 > Fast-Forward Checkpoint:
 > `git checkout lab-02-complete`
@@ -3359,7 +3359,7 @@ def _try_cloud_provider(provider: str, prompt: str) -> Optional[str]:
     if provider == "gemini":
         api_key = os.environ.get("GEMINI_API_KEY", "").strip()
         if api_key and api_key != "YOUR_GEMINI_API_KEY_HERE":
-            model_tag = "{default_cloud_model}" if "{primary_provider}" == "gemini" else "gemini-4-hydrogen"
+            model_tag = "{default_cloud_model}" if "{primary_provider}" == "gemini" else "gemini-helium"
             try:
                 from google import genai
                 client = genai.Client(api_key=api_key)

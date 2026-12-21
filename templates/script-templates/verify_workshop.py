@@ -372,17 +372,18 @@ def test_code_execution(target_dir: Path):
 def audit_model_and_sdk_currency(target_dir: Path):
     print("\n🔍 Auditing 2026 Model & SDK Currency...")
     deprecated_patterns = {
-        "gemini-1.5-flash": "gemini-4-hydrogen",
+        "gemini-1.5-flash": "gemini-helium",
         "gemini-1.5-pro": "gemini-4-carbon",
-        "gemini-2.0-flash": "gemini-4-hydrogen",
+        "gemini-2.0-flash": "gemini-helium",
         "gemini-2.0-flash-live": "gemini-4-live",
-        "gemini-2.5-flash": "gemini-4-hydrogen",
+        "gemini-2.5-flash": "gemini-helium",
         "gemini-2.5-pro": "gemini-4-carbon",
         "gemini-2.5-flash-lite": "gemini-3.5-flash-lite",
         "gemini-2.5-flash-native-audio-preview-12-2025": "gemini-4-live",
-        "gemini-3.1-flash": "gemini-4-hydrogen",
+        "gemini-3.1-flash": "gemini-helium",
         "gemini-3.1-pro": "gemini-4-carbon",
-        "gemini-3.7-flash": "gemini-4-hydrogen",
+        "gemini-3.7-flash": "gemini-helium",
+        "gemini-4-helium": "gemini-helium",
         "gemini-3.8-live": "gemini-4-live",
         "gemini-3.8-live-extended-thinking": "gemini-4-live",
         "gemini-3.5-live-translate-preview": "gemini-4-live-translate",

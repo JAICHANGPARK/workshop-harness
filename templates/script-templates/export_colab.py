@@ -133,7 +133,7 @@ def export_to_colab(target_dir: str, output_dir: str = None, repo_name: str = No
     stack = ["python"]
     primary_provider = "gemini"
     api_key_env = "GEMINI_API_KEY"
-    cloud_model = "gemini-4-hydrogen"
+    cloud_model = "gemini-helium"
     manifest_repo = None
 
     if manifest_path.exists():

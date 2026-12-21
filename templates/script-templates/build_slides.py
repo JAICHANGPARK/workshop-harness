@@ -136,7 +136,7 @@ def _build_troubleshooting_rows(stack: list, api_key_env: str, local_model: str,
             rows.append(("4K/8K 타임아웃 / 과금", "image_size='2K', timeout=300_000 설정 및 레이어 3-4개 제한"))
         elif has_antigravity:
             rows.append(("command not found: agy", "source ~/.zshrc 또는 Antigravity 데스크톱 앱 / Codespaces 전환"))
-            rows.append(("Gemini 4 Neon / /credits", "모든 플랜 지원 gemini-4-hydrogen 사용 (Workspace는 gemini.admin.google.com)"))
+            rows.append(("Gemini 4 Neon / /credits", "모든 플랜 지원 gemini-helium 사용 (Workspace는 gemini.admin.google.com)"))
         elif has_local:
             rows.append(("포트 11434 응답 없음", "ollama serve 실행 후 curl localhost:11434/api/version"))
         else:
@@ -154,7 +154,7 @@ def _build_troubleshooting_rows(stack: list, api_key_env: str, local_model: str,
         rows.append(("4K/8K Timeout / Billing", "Keep image_size='2K', timeout=300_000, and 3-4 layers max"))
     elif has_antigravity:
         rows.append(("command not found: agy", "Run source ~/.zshrc or switch to Antigravity App / Codespaces"))
-        rows.append(("Gemini 4 Neon / /credits", "Use gemini-4-hydrogen (Workspace credits use gemini.admin.google.com)"))
+        rows.append(("Gemini 4 Neon / /credits", "Use gemini-helium (Workspace credits use gemini.admin.google.com)"))
     elif has_local:
         rows.append(("Port 11434 Unreachable", "Run: ollama serve"))
     else:
@@ -181,7 +181,7 @@ def generate_slides(target_dir: str, output_dir: str = None, export_pdf: bool = 
     duration_minutes = 60
     provider_label = "Google GenAI"
     api_key_env = "GEMINI_API_KEY"
-    cloud_model = "gemini-4-hydrogen"
+    cloud_model = "gemini-helium"
     local_model = "gemma4:e4b"
     event_name = "Hands-on AI Workshop"
     facilitator = "Workshop Team"
