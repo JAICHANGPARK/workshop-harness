@@ -278,11 +278,19 @@ def parse_natural_prompt(prompt: str) -> dict:
             if _has_ascii_kw("fable") or "페이블" in lower:
                 detected_model = MODEL_REGISTRY["anthropic-claude"]["apex_agentic"]
             elif _has_ascii_kw("opus") or "오퍼스" in lower:
-                detected_model = MODEL_REGISTRY["anthropic-claude"]["flagship_reasoning"]
+                detected_model = (
+                    MODEL_REGISTRY["anthropic-claude"]["prev_flagship"]
+                    if ("5.5" in lower or "5-5" in lower)
+                    else MODEL_REGISTRY["anthropic-claude"]["flagship_reasoning"]
+                )
             elif _has_ascii_kw("haiku") or "하이쿠" in lower:
                 detected_model = MODEL_REGISTRY["anthropic-claude"]["fast_haiku"]
             else:
-                detected_model = MODEL_REGISTRY["anthropic-claude"]["default_workhorse"]
+                detected_model = (
+                    MODEL_REGISTRY["anthropic-claude"]["prev_workhorse"]
+                    if ("5.5" in lower or "5-5" in lower)
+                    else MODEL_REGISTRY["anthropic-claude"]["default_workhorse"]
+                )
         elif has_openai:
             if "healthcare" in lower or "의료" in lower or "헬스케어" in lower:
                 if _has_ascii_kw("luna") or "루나" in lower:

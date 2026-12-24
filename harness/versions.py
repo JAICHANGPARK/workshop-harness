@@ -17,12 +17,12 @@ from typing import Dict, List, Optional, Tuple
 DEFAULT_SDK_VERSIONS: Dict[str, Dict[str, str]] = {
     "python": {
         "google-genai": "3.8.0",
-        "anthropic": "2.17.0",
+        "anthropic": "2.25.0",
         "openai": "3.67.0",
         "google-adk": "2.14.0",
         "mcp": "1.20.0",
         "litellm": "1.84.0",
-        "claude-agent-sdk": "0.2.181",
+        "claude-agent-sdk": "0.2.204",
         "openai-agents": "0.26.2",
         "pydantic": "2.10.0",
         "requests": "2.32.0",
@@ -32,7 +32,7 @@ DEFAULT_SDK_VERSIONS: Dict[str, Dict[str, str]] = {
     "npm": {
         "@google/genai": "3.6.1",
         "@google/adk": "2.5.0",
-        "@anthropic-ai/sdk": "1.7.0",
+        "@anthropic-ai/sdk": "1.25.0",
         "openai": "7.74.0",
         "@openai/agents": "0.23.2",
         "zod": "3.24.0",
