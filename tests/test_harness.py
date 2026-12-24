@@ -83,7 +83,9 @@ class TestWorkshopHarness(unittest.TestCase):
             'MODEL_J = "gemma2:9b"\n'
             'MODEL_K = "gemma4:e12b"\n'
             'MODEL_L = "embeddinggemma:300m"\n'
-            'MODEL_M = "gemini-4-helium"\n',
+            'MODEL_M = "gemini-4-helium"\n'
+            'MODEL_N = "claude-sonnet-5.6"\n'
+            'MODEL_O = "claude-opus-5.6"\n',
             encoding="utf-8",
         )
         self.assertFalse(harness_cli.audit_models(str(self.temp_dir), fix=False))
@@ -96,6 +98,8 @@ class TestWorkshopHarness(unittest.TestCase):
         self.assertIn("gemini-omni-1.2-flash", updated_text)
         self.assertIn("gemini-embedding-2", updated_text)
         self.assertIn("claude-fable-5-2", updated_text)
+        self.assertIn("claude-sonnet-5-6", updated_text)
+        self.assertIn("claude-opus-5-6", updated_text)
         self.assertIn("claude-sonnet-5-5", updated_text)
         self.assertIn("gpt-6.1-terra", updated_text)
         self.assertIn("gemma4:12b", updated_text)
@@ -195,7 +199,7 @@ class TestWorkshopHarness(unittest.TestCase):
         """Verify Anthropic Claude, OpenAI Responses API, and ADK LiteLlm multi-provider scaffolding."""
         claude_dir = harness_cli.init_workshop(
             name="claude-agent-lab",
-            topic="Agentic Workflows with Claude Sonnet 5.5",
+            topic="Agentic Workflows with Claude Sonnet 5.6",
             target_dir=str(self.temp_dir),
             stack_str="python,claude",
         )
@@ -204,7 +208,7 @@ class TestWorkshopHarness(unittest.TestCase):
         claude_final = (claude_dir / "workshop" / "02_final" / "main.py").read_text(encoding="utf-8")
         self.assertIn(f"anthropic>={harness_cli.DEFAULT_SDK_VERSIONS['python']['anthropic']}", claude_pyproject)
         self.assertIn("ANTHROPIC_API_KEY", claude_env)
-        self.assertIn("claude-sonnet-5-5", claude_final)
+        self.assertIn("claude-sonnet-5-6", claude_final)
         self.assertTrue(harness_cli.export_colab(str(claude_dir)))
         self.assertTrue(harness_cli.test_workshop(str(claude_dir)))
 
@@ -232,7 +236,7 @@ class TestWorkshopHarness(unittest.TestCase):
         adk_pyproject = (adk_claude_dir / "pyproject.toml").read_text(encoding="utf-8")
         adk_agent = (adk_claude_dir / "workshop" / "02_final" / "agent.py").read_text(encoding="utf-8")
         self.assertIn("litellm>=1.84.0", adk_pyproject)
-        self.assertIn('LiteLlm(model="anthropic/claude-sonnet-5-5")', adk_agent)
+        self.assertIn('LiteLlm(model="anthropic/claude-sonnet-5-6")', adk_agent)
         self.assertTrue(harness_cli.test_workshop(str(adk_claude_dir)))
 
         ts_openai_dir = harness_cli.init_workshop(
@@ -250,7 +254,7 @@ class TestWorkshopHarness(unittest.TestCase):
     def test_09_natural_language_prompt_instant_generation(self):
         """Verify natural language prompts (KO/EN) auto-infer provider, 2026 model, stack, and slug, and generate immediately."""
         p_claude = harness_cli.parse_natural_prompt("클로드 최신 모델로 1시간짜리 멀티 에이전트 RAG 워크숍 만들어줘")
-        self.assertEqual(p_claude["model"], "claude-sonnet-5-5")
+        self.assertEqual(p_claude["model"], "claude-sonnet-5-6")
         self.assertIn("claude", p_claude["stack"].split(","))
         self.assertTrue(p_claude["name"].startswith("claude-multi-agent-rag"))
         self.assertNotIn("만들어줘", p_claude["topic"])
@@ -268,7 +272,7 @@ class TestWorkshopHarness(unittest.TestCase):
         self.assertIn("openai", p_legacy["stack"].split(","))
 
         p_adk_claude = harness_cli.parse_natural_prompt("Google ADK랑 Claude로 멀티 에이전트 실습 만들어줘")
-        self.assertEqual(p_adk_claude["model"], "claude-sonnet-5-5")
+        self.assertEqual(p_adk_claude["model"], "claude-sonnet-5-6")
         self.assertIn("adk", p_adk_claude["stack"].split(","))
         self.assertIn("claude", p_adk_claude["stack"].split(","))
 
@@ -313,7 +317,7 @@ class TestWorkshopHarness(unittest.TestCase):
         self.assertIn("실습 목표", lab1_ko)
         harness_cli.audit_persona_loop("클로드 최신 모델로 멀티 에이전트 워크숍", str(built_dir))
         persona_ko = (built_dir / "docs" / "00-persona-loop-review-report.md").read_text(encoding="utf-8")
-        self.assertIn("claude-sonnet-5-5", persona_ko)
+        self.assertIn("claude-sonnet-5-6", persona_ko)
         self.assertIn("4-페르소나 참가자 관점 사전 점검 리포트", persona_ko)
         self.assertTrue(harness_cli.build_pdf(str(built_dir)))
         self.assertTrue(harness_cli.test_workshop(str(built_dir)))
@@ -729,7 +733,7 @@ class TestWorkshopHarness(unittest.TestCase):
         snap = harness_cli.resolve_sdk_versions(["python", "adk"], live=False)
         self.assertEqual(snap["source"], "snapshot")
         self.assertEqual(snap["versions"]["python"]["google-genai"], "3.8.0")
-        self.assertEqual(snap["versions"]["python"]["anthropic"], "2.17.0")
+        self.assertEqual(snap["versions"]["python"]["anthropic"], "2.25.0")
         self.assertEqual(snap["versions"]["python"]["openai"], "3.67.0")
         self.assertEqual(snap["versions"]["npm"]["@google/genai"], "3.6.1")
         self.assertEqual(snap["versions"]["npm"]["@google/adk"], "2.5.0")
@@ -754,7 +758,7 @@ class TestWorkshopHarness(unittest.TestCase):
             live_res = vmod.resolve_sdk_versions(["python", "gemini", "claude", "openai"], live=True)
             self.assertEqual(live_res["source"], "live")
             self.assertEqual(live_res["versions"]["python"]["google-genai"], "3.9.0")
-            self.assertEqual(live_res["versions"]["python"]["anthropic"], "2.17.0")
+            self.assertEqual(live_res["versions"]["python"]["anthropic"], "2.25.0")
             self.assertEqual(live_res["versions"]["python"]["openai"], "3.67.0")
         vmod._LIVE_VERSION_CACHE.clear()
 
@@ -1216,6 +1220,50 @@ class TestWorkshopHarness(unittest.TestCase):
         manifest = json.loads((helium_dir / "workshop.json").read_text(encoding="utf-8"))
         self.assertEqual(manifest["models"]["cloud"], "gemini-helium")
         self.assertTrue(harness_cli.test_workshop(str(helium_dir)))
+
+    def test_26_claude_5_6_routing_and_normalization(self):
+        """Verify Claude 5.6 (claude-sonnet-5-6 / claude-opus-5-6) routing, dot-notation fixes, and 5.5 retention."""
+        ko_sonnet = harness_cli.parse_natural_prompt("클로드 5.6 소넷 5.6 최신 모델로 워크숍 만들어줘")
+        self.assertEqual(ko_sonnet["model"], "claude-sonnet-5-6")
+        self.assertIn("claude", ko_sonnet["stack"].split(","))
+        self.assertEqual(ko_sonnet["lang"], "ko")
+
+        ko_opus = harness_cli.parse_natural_prompt("클로드 오퍼스 5.6으로 멀티 에이전트 실습 만들어줘")
+        self.assertEqual(ko_opus["model"], "claude-opus-5-6")
+
+        dot_norm = harness_cli.parse_natural_prompt("Build a workshop with claude-sonnet-5.6")
+        self.assertEqual(dot_norm["model"], "claude-sonnet-5-6")
+
+        explicit_55 = harness_cli.parse_natural_prompt("Claude Sonnet 5.5로 실습 만들어줘")
+        self.assertEqual(explicit_55["model"], "claude-sonnet-5-5")
+
+        check_dir = self.temp_dir / "claude_56_audit"
+        check_dir.mkdir(parents=True, exist_ok=True)
+        bad_file = check_dir / "bad.py"
+        bad_file.write_text(
+            'SONNET = "claude-sonnet-5.6"\nOPUS = "claude-opus-5.6"\nPREV = "claude-sonnet-5-5"\n',
+            encoding="utf-8",
+        )
+        self.assertFalse(harness_cli.audit_models(str(check_dir), fix=False))
+        self.assertTrue(harness_cli.audit_models(str(check_dir), fix=True))
+        fixed = bad_file.read_text(encoding="utf-8")
+        self.assertIn('SONNET = "claude-sonnet-5-6"', fixed)
+        self.assertIn('OPUS = "claude-opus-5-6"', fixed)
+        self.assertIn('PREV = "claude-sonnet-5-5"', fixed)
+        self.assertTrue(harness_cli.audit_models(str(check_dir), fix=False))
+
+        c56_dir = harness_cli.init_workshop(
+            name="claude-56-lab",
+            topic="클로드 소넷 5.6 에이전트 실습",
+            target_dir=str(self.temp_dir),
+            stack_str="python,claude",
+            live_versions=False,
+        )
+        pyproject = (c56_dir / "pyproject.toml").read_text(encoding="utf-8")
+        manifest = json.loads((c56_dir / "workshop.json").read_text(encoding="utf-8"))
+        self.assertIn("anthropic>=2.25.0", pyproject)
+        self.assertEqual(manifest["models"]["cloud"], "claude-sonnet-5-6")
+        self.assertTrue(harness_cli.test_workshop(str(c56_dir)))
 
 
 if __name__ == "__main__":
