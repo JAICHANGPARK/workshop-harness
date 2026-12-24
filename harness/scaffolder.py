@@ -556,7 +556,7 @@ cp .env.sample .env
 ```
 
 - **Google Gemini (`GEMINI_API_KEY`)**: [Google AI Studio](https://aistudio.google.com/app/apikey) (기본 모델: `{default_cloud_model}`)
-- **Anthropic Claude (`ANTHROPIC_API_KEY`)**: [Anthropic Console](https://console.anthropic.com/settings/keys) (`claude-sonnet-5-5` / `claude-opus-5-5` / `claude-fable-5-2`)
+- **Anthropic Claude (`ANTHROPIC_API_KEY`)**: [Anthropic Console](https://console.anthropic.com/settings/keys) (`claude-sonnet-5-6` / `claude-opus-5-6` / `claude-fable-5-2`)
 - **OpenAI (`OPENAI_API_KEY`)**: [OpenAI Platform](https://platform.openai.com/api-keys) (`gpt-6.2-sol` / `gpt-6.3-astra`)
 
 ---
@@ -1491,7 +1491,7 @@ This cheat sheet translates core AI engineering concepts into intuitive everyday
 """
     agent_rules_footer = f"""
 4. **2026 Frontier Model & SDK Currency**:
-   - Use verified 2026 SDKs (`google-genai >= {py_v["google-genai"]}`, `anthropic >= {py_v["anthropic"]}`, `openai >= {py_v["openai"]}`, `google-adk >= {py_v["google-adk"]}`) and active model tags (`{default_cloud_model}`, `{default_flagship_model}`, `gemini-4-neon`, `gemini-helium`, `gemini-4-hydrogen`, `gemini-4-carbon`, `gemini-4-live`, `gemini-4-live-translate`, `claude-fable-5-2`, `claude-opus-5-5`, `claude-sonnet-5-5`, `gpt-6.3-astra`, `gpt-6.2-sol`, `gpt-6.1-terra`, `gpt-live-1.1`, `gpt-realtime-2.1`, `{default_local_model}`).
+   - Use verified 2026 SDKs (`google-genai >= {py_v["google-genai"]}`, `anthropic >= {py_v["anthropic"]}`, `openai >= {py_v["openai"]}`, `google-adk >= {py_v["google-adk"]}`) and active model tags (`{default_cloud_model}`, `{default_flagship_model}`, `gemini-4-neon`, `gemini-helium`, `gemini-4-hydrogen`, `gemini-4-carbon`, `gemini-4-live`, `gemini-4-live-translate`, `claude-fable-5-2`, `claude-opus-5-6`, `claude-sonnet-5-6`, `gpt-6.3-astra`, `gpt-6.2-sol`, `gpt-6.1-terra`, `gpt-live-1.1`, `gpt-realtime-2.1`, `{default_local_model}`).
    - Never use deprecated `google-generativeai` or retired legacy model tags.
 
 ## References
@@ -3432,7 +3432,7 @@ def _try_cloud_provider(provider: str, prompt: str) -> Optional[str]:
     elif provider == "anthropic":
         api_key = os.environ.get("ANTHROPIC_API_KEY", "").strip()
         if api_key and api_key != "YOUR_ANTHROPIC_API_KEY_HERE":
-            model_tag = "{default_cloud_model}" if "{primary_provider}" == "anthropic" else "claude-sonnet-5-5"
+            model_tag = "{default_cloud_model}" if "{primary_provider}" == "anthropic" else "claude-sonnet-5-6"
             try:
                 from anthropic import Anthropic
                 client = Anthropic(api_key=api_key)
@@ -5461,7 +5461,7 @@ except ImportError:
 {starter_mcp_hint}
 
 # TODO [Lab 01]: Define specialist sub-agents and register them under `sub_agents=[...]` on `root_agent`
-# Tip: For Anthropic Claude or OpenAI models in ADK, wrap with LiteLlm(model="anthropic/claude-sonnet-5-5") or LiteLlm(model="openai/gpt-6.1-sol")
+# Tip: For Anthropic Claude or OpenAI models in ADK, wrap with LiteLlm(model="anthropic/claude-sonnet-5-6") or LiteLlm(model="openai/gpt-6.2-sol")
 root_agent = LlmAgent(
     name="adk_starter_coordinator",
     model={adk_workhorse_expr},

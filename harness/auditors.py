@@ -328,10 +328,10 @@ def audit_compatibility(stack_str: str, target_dir: str = None):
         })
     if any(k in stack for k in ["claude", "anthropic", "claude-agent-sdk"]):
         issues.append({
-            "tool": "Anthropic Claude Messages API & SDK v2 (anthropic >= 2.8.0)",
-            "target": "API Version 2026-10-21 Breaking Changes & Model ID Format",
-            "risk": "Passing legacy sampling parameters (temperature, top_p, top_k) returns HTTP 400 in API 2026-10-21; dot-notation tags (e.g. claude-sonnet-5.5) return HTTP 404.",
-            "fallback": "Use canonical hyphenated IDs (claude-fable-5-2, claude-opus-5-5, claude-sonnet-5-5, claude-haiku-5-5), Adaptive Thinking (thinking={'type': 'adaptive'}), and LiteLlm('anthropic/...') when routing via Google ADK."
+            "tool": "Anthropic Claude Messages API & SDK v2 (anthropic >= 2.25.0)",
+            "target": "Claude 5.6 Adaptive Thinking, History Binding & Model ID Format",
+            "risk": "Legacy sampling parameters (temperature, top_p, top_k), manual budget_tokens, thinking type 'disabled', and modified thinking history return HTTP 400 on Claude 5.6; dot-notation model tags return HTTP 404.",
+            "fallback": "Use canonical hyphenated IDs (claude-fable-5-2, claude-opus-5-6, claude-sonnet-5-6, claude-haiku-5-5), always-on Adaptive Thinking (thinking={'type': 'adaptive'}) with output_config={'effort': 'medium'}, unmodified conversation history, and LiteLlm('anthropic/...') when routing via Google ADK."
         })
     if any(k in stack for k in ["openai", "gpt", "openai-agents", "openai-realtime", "openai-live"]):
         issues.append({
