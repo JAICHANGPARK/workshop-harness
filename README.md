@@ -200,9 +200,9 @@ uv run harness_cli.py init --name "adk-ts-lab" --topic "TypeScript Multi-Agent S
 uv run harness_cli.py init --name "adk-polyglot-lab" --topic "Polyglot Multi-Language Google ADK Workshop" --stack "adk,polyglot,agents-cli"
 
 # 3b. Multi-Provider Anthropic Claude (Sonnet 5.5 / Opus 5.5 / Fable 5.2) & OpenAI (GPT-6.2 Sol / GPT-6.3 Astra) & Antigravity Workshops
-uv run harness_cli.py init --name "claude-agent-lab" --topic "Agentic Workflows with Claude Sonnet 5.5" --stack "python,claude" --model "claude-sonnet-5-5"
+uv run harness_cli.py init --name "claude-agent-lab" --topic "Agentic Workflows with Claude Sonnet 5.6" --stack "python,claude" --model "claude-sonnet-5-6"
 uv run harness_cli.py init --name "openai-responses-lab" --topic "Structured Agents with OpenAI GPT-6.2 Sol" --stack "python,openai" --model "gpt-6.2-sol"
-uv run harness_cli.py init --name "adk-claude-lab" --topic "Multi-Provider ADK Agents with LiteLlm" --stack "python,adk,claude" --model "claude-sonnet-5-5"
+uv run harness_cli.py init --name "adk-claude-lab" --topic "Multi-Provider ADK Agents with LiteLlm" --stack "python,adk,claude" --model "claude-sonnet-5-6"
 uv run harness_cli.py init --name "antigravity-cli-lab" --topic "Google Antigravity agy CLI and Python SDK" --stack "python,antigravity,agy-cli,antigravity-sdk"
 
 # 4. Android Jetpack Compose GenAI Workshop Initialization

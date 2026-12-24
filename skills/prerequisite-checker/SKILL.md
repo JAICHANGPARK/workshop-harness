@@ -9,7 +9,7 @@ description: Generates OS-specific (macOS Apple Silicon/Intel, Windows PowerShel
 Prevents attendees from getting blocked on workshop day due to missing programming languages, SDKs, AI models, local LLM server port misconfigurations, or missing **Google AI Studio / GCP Gemini API Keys** by generating comprehensive OS-specific setup documentation and automated verification scripts.
 
 > **Mandatory Autonomous Pre-Flight Web Search**:
-> Before generating setup guides, execute live web search (`search_web`) to verify current download URLs, CLI installer flags, and active model tags (e.g. `gemma4`, `gemini-4-carbon`, `gemini-4-neon`, `gemini-4-hydrogen`, `gemini-4-argon`, `gemini-3.8-flash`, `gemini-4-live`, `gemini-4-live-translate`, `claude-fable-5-2`, `claude-opus-5-5`, `claude-sonnet-5-5`, `claude-haiku-5-5`, `gpt-6-astra`, `gpt-6.1-sol`, `gpt-6.1-terra`).
+> Before generating setup guides, execute live web search (`search_web`) to verify current download URLs, CLI installer flags, and active model tags (e.g. `gemma4`, `gemini-4-carbon`, `gemini-4-neon`, `gemini-4-hydrogen`, `gemini-4-argon`, `gemini-3.8-flash`, `gemini-4-live`, `gemini-4-live-translate`, `claude-fable-5-2`, `claude-opus-5-6`, `claude-sonnet-5-6`, `claude-haiku-5-5`, `gpt-6.3-astra`, `gpt-6.2-sol`, `gpt-6.1-terra`).
 >
 > **Developer-Idiomatic Localization Protocol**:
 > When generating setup guides in Korean, Japanese, or Chinese, use authentic developer jargon and standard IT terminology. Never use awkward literal machine translations.
@@ -59,7 +59,7 @@ print(response.choices[0].message.content)
 - **Environment variable**: `export GOOGLE_APPLICATION_CREDENTIALS="/path/to/key.json"`
 
 ### 3. Anthropic Claude & OpenAI API Keys (Multi-Provider Cloud Tracks)
-- **Anthropic Console (`ANTHROPIC_API_KEY`)**: [https://console.anthropic.com](https://console.anthropic.com) > **API Keys** > Create Key (`sk-ant-...`) for `claude-fable-5-2`, `claude-opus-5-5`, `claude-sonnet-5-5`, `claude-haiku-5-5`.
+- **Anthropic Console (`ANTHROPIC_API_KEY`)**: [https://console.anthropic.com](https://console.anthropic.com) > **API Keys** > Create Key (`sk-ant-...`) for `claude-fable-5-2`, `claude-opus-5-6`, `claude-sonnet-5-6`, `claude-haiku-5-5`.
 - **OpenAI Platform (`OPENAI_API_KEY`)**: [https://platform.openai.com/api-keys](https://platform.openai.com/api-keys) > **Create new secret key** (`sk-proj-...`) for `gpt-6-astra`, `gpt-6.1-sol`, `gpt-6.1-terra`, `gpt-6-luna`.
 
 ### 4. Security Guidelines
