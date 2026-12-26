@@ -29,34 +29,17 @@ TARGET_DIRS=(
     "$HOME/.codex/skills"
 )
 
-skills=(
-    "workshop-scaffolder"
-    "prerequisite-checker"
-    "hands-on-curriculum-builder"
-    "pdf-handout-generator"
-    "workshop-troubleshooter"
-    "cross-architecture-checker"
-    "workshop-runbook-generator"
-    "live-debug-assistant"
-    "workshop-faq-generator"
-    "workshop-tester"
-    "workshop-web-researcher"
-    "workshop-persona-loop-evaluator"
-    "open-codelabs-integrator"
-    "colab-workshop-integrator"
-    "workshop-slide-generator"
-    "adk-workshop-builder"
-    "eli5-concept-explainer"
-    "eli5"
-    "android-workshop-builder"
-    "flutter-workshop-builder"
-    "a2ui-workshop-builder"
-    "agents-cli-workshop-builder"
-)
+skills=()
+for skill_dir in "$SOURCE_DIR"/*/; do
+    if [ -f "${skill_dir}SKILL.md" ]; then
+        skills+=("$(basename "$skill_dir")")
+    fi
+done
+SKILL_COUNT="${#skills[@]}"
 
 for target_dir in "${TARGET_DIRS[@]}"; do
     mkdir -p "$target_dir"
-    echo "Installing 22 Workshop Harness Skills to $target_dir..."
+    echo "Installing $SKILL_COUNT Workshop Harness Skills to $target_dir..."
     for skill in "${skills[@]}"; do
         if [ -d "$SOURCE_DIR/$skill" ]; then
             dest="$target_dir/$skill"
@@ -66,4 +49,4 @@ for target_dir in "${TARGET_DIRS[@]}"; do
     done
 done
 
-echo "All 22 Workshop Harness skills & dependencies installed successfully across Gemini, Claude Code, and Codex agent environments!"
+echo "All $SKILL_COUNT Workshop Harness skills & dependencies installed successfully across Gemini, Claude Code, and Codex agent environments!"

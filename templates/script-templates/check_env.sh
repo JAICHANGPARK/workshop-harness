@@ -145,6 +145,12 @@ fi
 if command -v agents-cli &> /dev/null; then
     echo -e "${GREEN}[OK] Google Agents CLI (agents-cli):${NC} detected"
 fi
+if command -v agy &> /dev/null; then
+    echo -e "${GREEN}[OK] Google Antigravity CLI (agy):${NC} $(agy --version 2>&1 | head -n 1)"
+elif echo "$WORKSHOP_STACK" | grep -qE "(antigravity|agy-cli|antigravity-sdk)"; then
+    echo -e "${YELLOW}[WARN] Google Antigravity CLI (agy) not found in PATH (Install via curl -fsSL https://antigravity.google/install.sh | sh, or use Antigravity Desktop App / Codespaces fallback).${NC}"
+    WARN_COUNT=$((WARN_COUNT + 1))
+fi
 
 # 12. Check Go (Optional unless Go stack)
 if command -v go &> /dev/null; then

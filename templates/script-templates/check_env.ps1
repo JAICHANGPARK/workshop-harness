@@ -120,6 +120,13 @@ if (Get-Command adk -ErrorAction SilentlyContinue) {
 if (Get-Command agents-cli -ErrorAction SilentlyContinue) {
     Write-Host "[OK] Google Agents CLI (agents-cli) found." -ForegroundColor Green
 }
+if (Get-Command agy -ErrorAction SilentlyContinue) {
+    $agyVer = agy --version 2>&1 | Select-Object -First 1
+    Write-Host "[OK] Google Antigravity CLI (agy): $agyVer" -ForegroundColor Green
+} elseif ($WorkshopStack -contains "antigravity" -or $WorkshopStack -contains "agy-cli" -or $WorkshopStack -contains "antigravity-sdk") {
+    Write-Host "[WARN] Google Antigravity CLI (agy) not found in PATH (Use Antigravity Desktop App / Codespaces fallback)." -ForegroundColor Yellow
+    $WarnCount++
+}
 if ($WorkshopStack -contains "mcp" -or $WorkshopStack -contains "fastmcp") {
     $port8001Busy = Get-NetTCPConnection -LocalPort 8001 -State Listen -ErrorAction SilentlyContinue
     if ($port8001Busy) {
