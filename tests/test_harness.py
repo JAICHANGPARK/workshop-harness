@@ -1265,6 +1265,103 @@ class TestWorkshopHarness(unittest.TestCase):
         self.assertEqual(manifest["models"]["cloud"], "claude-sonnet-5-6")
         self.assertTrue(harness_cli.test_workshop(str(c56_dir)))
 
+    def test_27_facilitator_readiness_and_live_structured_output_templates(self):
+        """Verify metadata sync, dynamic skill installer, agy env checks, dynamic SDK loop versions, and real Lab 2 Structured Output code."""
+        import io
+        from contextlib import redirect_stdout
+
+        # 1. Version and pyproject metadata consistency
+        self.assertEqual(harness_cli.__version__, "2026.12.26")
+        pyproject_text = (harness_cli.HARNESS_ROOT / "pyproject.toml").read_text(encoding="utf-8")
+        self.assertIn("24-Skill Suite", pyproject_text)
+        self.assertIn('requires-python = ">=3.10"', pyproject_text)
+
+        # 2. scripts/install_skills.sh uses dynamic SKILL.md discovery (no hardcoded 22)
+        installer_path = harness_cli.HARNESS_ROOT / "scripts" / "install_skills.sh"
+        installer_text = installer_path.read_text(encoding="utf-8")
+        self.assertIn('SKILL.md', installer_text)
+        self.assertNotIn("22 Workshop Harness", installer_text)
+        self.assertEqual(subprocess.run(["bash", "-n", str(installer_path)], capture_output=True).returncode, 0)
+
+        # 3. check_env.sh and check_env.ps1 check for agy CLI
+        check_sh = harness_cli.HARNESS_ROOT / "templates" / "script-templates" / "check_env.sh"
+        check_ps1 = harness_cli.HARNESS_ROOT / "templates" / "script-templates" / "check_env.ps1"
+        self.assertIn("command -v agy", check_sh.read_text(encoding="utf-8"))
+        self.assertIn("Get-Command agy", check_ps1.read_text(encoding="utf-8"))
+        self.assertEqual(subprocess.run(["bash", "-n", str(check_sh)], capture_output=True).returncode, 0)
+
+        # 4. Scaffold default Python workshops across Gemini and Claude, check audit_persona_loop dynamic SDK versions & real Lab 2 code
+        py_dir = harness_cli.init_workshop(
+            name="facilitator-so-lab",
+            topic="Structured Output Facilitator Readiness Lab",
+            target_dir=str(self.temp_dir),
+            stack_str="python",
+            live_versions=False,
+        )
+        claude_dir = harness_cli.init_workshop(
+            name="facilitator-claude-lab",
+            topic="Claude Structured Output Lab",
+            target_dir=str(self.temp_dir),
+            stack_str="python,claude",
+            live_versions=False,
+        )
+        openai_dir = harness_cli.init_workshop(
+            name="facilitator-openai-lab",
+            topic="OpenAI Structured Output Lab",
+            target_dir=str(self.temp_dir),
+            stack_str="python,openai",
+            live_versions=False,
+        )
+
+        harness_cli.audit_persona_loop("Gemini Lab", str(py_dir))
+        gem_report = (py_dir / "docs" / "00-persona-loop-review-report.md").read_text(encoding="utf-8")
+        self.assertIn("google-genai >= 3.8.0", gem_report)
+        self.assertNotIn("google-genai >= 3.0.0", gem_report)
+
+        harness_cli.audit_persona_loop("Claude Lab", str(claude_dir))
+        cl_report = (claude_dir / "docs" / "00-persona-loop-review-report.md").read_text(encoding="utf-8")
+        self.assertIn("anthropic >= 2.25.0", cl_report)
+        self.assertNotIn("anthropic >= 2.8.0", cl_report)
+
+        harness_cli.audit_persona_loop("OpenAI Lab", str(openai_dir))
+        oa_report = (openai_dir / "docs" / "00-persona-loop-review-report.md").read_text(encoding="utf-8")
+        self.assertIn("openai >= 3.67.0", oa_report)
+
+        # 5. Generated 02_final/main.py includes real Structured Output SDK calls, gpt-6.2-sol fallback, and runs cleanly offline
+        final_main_py = py_dir / "workshop" / "02_final" / "main.py"
+        final_code = final_main_py.read_text(encoding="utf-8")
+        self.assertIn("response_schema", final_code)
+        self.assertIn("messages.parse", final_code)
+        self.assertIn("responses.parse", final_code)
+        self.assertIn("gpt-6.2-sol", final_code)
+        self.assertNotIn("gpt-6.1-sol", final_code)
+
+        run_res = subprocess.run([sys.executable, str(final_main_py)], capture_output=True, text=True)
+        self.assertEqual(run_res.returncode, 0, msg=run_res.stderr)
+        self.assertIn('"status": "success"', run_res.stdout)
+
+        # 6. doctor_workshop reports [WARN] for placeholders and [PASS] when repo & survey_url are finalized
+        buf_warn = io.StringIO()
+        with redirect_stdout(buf_warn):
+            ok_warn = harness_cli.doctor_workshop(str(py_dir))
+        self.assertTrue(ok_warn)
+        self.assertIn("[WARN] Stage metadata finalized (repo & survey_url)", buf_warn.getvalue())
+
+        ready_dir = harness_cli.init_workshop(
+            name="facilitator-ready-lab",
+            topic="Stage Ready Workshop",
+            target_dir=str(self.temp_dir),
+            stack_str="python",
+            repo="gdg-seoul/stage-ready-lab",
+            survey_url="https://forms.gle/REAL123",
+            live_versions=False,
+        )
+        buf_pass = io.StringIO()
+        with redirect_stdout(buf_pass):
+            ok_pass = harness_cli.doctor_workshop(str(ready_dir))
+        self.assertTrue(ok_pass)
+        self.assertIn("[PASS] Stage metadata finalized (repo & survey_url)", buf_pass.getvalue())
+
 
 if __name__ == "__main__":
     unittest.main()
