@@ -177,6 +177,10 @@ def export_to_colab(target_dir: str, output_dir: str = None, repo_name: str = No
     solution_image_file = target / "workshop" / "02_final" / "image_studio.py"
     starter_ag_file = target / "workshop" / "01_starter" / "antigravity_agent.py"
     solution_ag_file = target / "workshop" / "02_final" / "antigravity_agent.py"
+    starter_claude_file = target / "workshop" / "01_starter" / "claude_agent.py"
+    solution_claude_file = target / "workshop" / "02_final" / "claude_agent.py"
+    starter_react_file = target / "workshop" / "01_starter" / "react_agent.py"
+    solution_react_file = target / "workshop" / "02_final" / "react_agent.py"
 
     starter_code = starter_code_file.read_text(encoding="utf-8") if starter_code_file.exists() else "# Starter code placeholder\nprint('Starting workshop...')"
     solution_code = solution_code_file.read_text(encoding="utf-8") if solution_code_file.exists() else "# Solution code placeholder\nprint('Completed workshop!')"
@@ -188,6 +192,10 @@ def export_to_colab(target_dir: str, output_dir: str = None, repo_name: str = No
     solution_image_code = solution_image_file.read_text(encoding="utf-8") if solution_image_file.exists() else None
     starter_ag_code = starter_ag_file.read_text(encoding="utf-8") if starter_ag_file.exists() else None
     solution_ag_code = solution_ag_file.read_text(encoding="utf-8") if solution_ag_file.exists() else None
+    starter_claude_code = starter_claude_file.read_text(encoding="utf-8") if starter_claude_file.exists() else None
+    solution_claude_code = solution_claude_file.read_text(encoding="utf-8") if solution_claude_file.exists() else None
+    starter_react_code = starter_react_file.read_text(encoding="utf-8") if starter_react_file.exists() else None
+    solution_react_code = solution_react_file.read_text(encoding="utf-8") if solution_react_file.exists() else None
 
     stack_set = {s.strip().lower() for s in stack}
     is_non_python_native = any(
@@ -243,6 +251,8 @@ def export_to_colab(target_dir: str, output_dir: str = None, repo_name: str = No
         pip_list.append("pillow")
     if "google-antigravity" in pyproject_text or "antigravity-sdk" in stack_set:
         pip_list.append("google-antigravity")
+    if "claude-agent-sdk" in pyproject_text or "claude-agent-sdk" in stack_set or solution_claude_code is not None:
+        pip_list.append("claude-agent-sdk")
     pip_list.extend(["pydantic", "requests"])
     # Deduplicate while preserving order
     pip_list = list(dict.fromkeys(pip_list))
@@ -342,6 +352,10 @@ for _key_name in {secret_keys_repr}:
                 starter_cells.append(create_notebook_cell("code", starter_image_code))
             elif starter_ag_code and not starter_agent_code:
                 starter_cells.append(create_notebook_cell("code", starter_ag_code))
+            elif starter_claude_code and not starter_agent_code:
+                starter_cells.append(create_notebook_cell("code", starter_claude_code))
+            elif starter_react_code and not starter_agent_code:
+                starter_cells.append(create_notebook_cell("code", starter_react_code))
             else:
                 starter_cells.append(create_notebook_cell("code", starter_code))
         elif idx == 2:
@@ -414,6 +428,10 @@ for _key_name in {secret_keys_repr}:
                 solution_cells.append(create_notebook_cell("code", solution_image_code))
             elif solution_ag_code and not solution_agent_code:
                 solution_cells.append(create_notebook_cell("code", solution_ag_code))
+            elif solution_claude_code and not solution_agent_code:
+                solution_cells.append(create_notebook_cell("code", solution_claude_code))
+            elif solution_react_code and not solution_agent_code:
+                solution_cells.append(create_notebook_cell("code", solution_react_code))
             else:
                 solution_cells.append(create_notebook_cell("code", solution_code))
         elif idx == 2:

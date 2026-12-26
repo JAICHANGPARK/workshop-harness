@@ -256,6 +256,28 @@ def test_code_execution(target_dir: Path):
                 print(f"❌ workshop/{stage}/antigravity_agent.py --check: FAILED ({res.stderr.strip()})")
                 passed = False
 
+    # Verify Claude Agent SDK modules if present
+    for stage in ["01_starter", "02_final"]:
+        ca_py = target_dir / "workshop" / stage / "claude_agent.py"
+        if ca_py.exists():
+            res = subprocess.run([sys.executable, str(ca_py), "--check"], capture_output=True, text=True)
+            if res.returncode == 0:
+                print(f"✅ workshop/{stage}/claude_agent.py --check: PASSED")
+            else:
+                print(f"❌ workshop/{stage}/claude_agent.py --check: FAILED ({res.stderr.strip()})")
+                passed = False
+
+    # Verify Pure Python ReAct Agent Loop modules if present
+    for stage in ["01_starter", "02_final"]:
+        ra_py = target_dir / "workshop" / stage / "react_agent.py"
+        if ra_py.exists():
+            res = subprocess.run([sys.executable, str(ra_py), "--check"], capture_output=True, text=True)
+            if res.returncode == 0:
+                print(f"✅ workshop/{stage}/react_agent.py --check: PASSED")
+            else:
+                print(f"❌ workshop/{stage}/react_agent.py --check: FAILED ({res.stderr.strip()})")
+                passed = False
+
     # Verify ADK agent.py modules if present
     for stage in ["01_starter", "02_final"]:
         agent_py = target_dir / "workshop" / stage / "agent.py"

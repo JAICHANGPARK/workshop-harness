@@ -62,6 +62,8 @@ def _resolve_stack_command(stack: list) -> str:
     has_image = any(k in stack_set for k in ["image-gen", "nano-banana", "image"])
     has_openai_realtime = any(k in stack_set for k in ["openai-realtime", "openai-live"])
     has_openai_agents = "openai-agents" in stack_set and not is_adk
+    has_claude_agent_sdk = "claude-agent-sdk" in stack_set and not is_adk
+    has_agent_loop = "agent-loop" in stack_set and not is_adk
     has_antigravity = any(k in stack_set for k in ["antigravity", "agy-cli", "antigravity-sdk"]) and not is_adk and not has_mcp
 
     if is_flutter:
@@ -82,6 +84,10 @@ def _resolve_stack_command(stack: list) -> str:
         return "python3 workshop/01_starter/realtime_session.py --check && python3 workshop/01_starter/main.py"
     if has_openai_agents:
         return "python3 workshop/01_starter/openai_agent.py --check && python3 workshop/01_starter/main.py"
+    if has_claude_agent_sdk:
+        return "python3 workshop/01_starter/claude_agent.py --check && python3 workshop/01_starter/main.py"
+    if has_agent_loop:
+        return "python3 workshop/01_starter/react_agent.py --check && python3 workshop/01_starter/main.py"
     if has_image:
         return "python3 workshop/01_starter/image_studio.py --check && python3 workshop/01_starter/main.py"
     if has_antigravity:

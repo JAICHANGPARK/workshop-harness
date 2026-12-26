@@ -52,6 +52,8 @@ def get_stack_commands(
     has_antigravity = any(k in stack_set for k in ["antigravity", "agy-cli", "antigravity-sdk"])
     has_openai_realtime = any(k in stack_set for k in ["openai-realtime", "openai-live"]) or default_cloud_model.startswith(("gpt-live-", "gpt-realtime-"))
     has_openai_agents = "openai-agents" in stack_set and not is_adk
+    has_claude_agent_sdk = "claude-agent-sdk" in stack_set and not is_adk
+    has_agent_loop = "agent-loop" in stack_set and not is_adk
     has_antigravity = any(k in stack_set for k in ["antigravity", "agy-cli", "antigravity-sdk"]) and not is_adk and not has_mcp
 
     if is_flutter:
@@ -98,6 +100,16 @@ def get_stack_commands(
         starter_cmd = "python3 workshop/01_starter/openai_agent.py --check && python3 workshop/01_starter/main.py"
         final_cmd = "python3 workshop/02_final/openai_agent.py --check && python3 workshop/02_final/main.py"
         checkpoint_cmd = "python3 workshop/02_final/openai_agent.py --check"
+        extra_cmds = []
+    elif has_claude_agent_sdk:
+        starter_cmd = "python3 workshop/01_starter/claude_agent.py --check && python3 workshop/01_starter/main.py"
+        final_cmd = "python3 workshop/02_final/claude_agent.py --check && python3 workshop/02_final/main.py"
+        checkpoint_cmd = "python3 workshop/02_final/claude_agent.py --check"
+        extra_cmds = []
+    elif has_agent_loop:
+        starter_cmd = "python3 workshop/01_starter/react_agent.py --check && python3 workshop/01_starter/main.py"
+        final_cmd = "python3 workshop/02_final/react_agent.py --check && python3 workshop/02_final/main.py"
+        checkpoint_cmd = "python3 workshop/02_final/react_agent.py --check"
         extra_cmds = []
     elif has_image:
         starter_cmd = "python3 workshop/01_starter/image_studio.py --check && python3 workshop/01_starter/main.py"
