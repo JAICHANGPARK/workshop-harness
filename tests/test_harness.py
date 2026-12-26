@@ -1362,6 +1362,85 @@ class TestWorkshopHarness(unittest.TestCase):
         self.assertTrue(ok_pass)
         self.assertIn("[PASS] Stage metadata finalized (repo & survey_url)", buf_pass.getvalue())
 
+    def test_28_agent_workshop_patterns_claude_sdk_and_react_loop(self):
+        """Verify ADK workflow/HITL patterns, OpenAI guardrails/max_turns, Claude Agent SDK track, and pure ReAct loop track."""
+        # 1. Google ADK production patterns: SequentialAgent, output_key, before_tool_callback (HITL + Guardrail)
+        adk_dir = harness_cli.init_workshop(
+            name="adk-patterns-lab",
+            topic="ADK SequentialAgent and HITL Workshop",
+            target_dir=str(self.temp_dir),
+            stack_str="python,adk,mcp",
+            live_versions=False,
+        )
+        adk_agent = (adk_dir / "workshop" / "02_final" / "agent.py").read_text(encoding="utf-8")
+        adk_pkg_agent = (adk_dir / "workshop" / "02_final" / "sre_agent" / "agent.py").read_text(encoding="utf-8")
+        for text in (adk_agent, adk_pkg_agent):
+            self.assertIn("SequentialAgent", text)
+            self.assertIn("output_key", text)
+            self.assertIn("before_tool_callback", text)
+            self.assertIn("hitl_and_guardrail_before_tool_callback", text)
+            self.assertIn("PENDING_HUMAN_APPROVAL", text)
+        self.assertTrue(harness_cli.test_workshop(str(adk_dir)))
+
+        # 2. OpenAI Agents SDK: @input_guardrail, GuardrailFunctionOutput, max_turns=5, HITL helper
+        oa_dir = harness_cli.init_workshop(
+            name="openai-patterns-lab",
+            topic="OpenAI Agents SDK Guardrails Lab",
+            target_dir=str(self.temp_dir),
+            stack_str="python,openai,openai-agents",
+            live_versions=False,
+        )
+        oa_code = (oa_dir / "workshop" / "02_final" / "openai_agent.py").read_text(encoding="utf-8")
+        self.assertIn("input_guardrail", oa_code)
+        self.assertIn("GuardrailFunctionOutput", oa_code)
+        self.assertIn("max_turns=5", oa_code)
+        self.assertIn("check_hitl_approval", oa_code)
+        self.assertTrue(harness_cli.test_workshop(str(oa_dir)))
+
+        # 3. Claude Agent SDK routing & dedicated track
+        claude_route = harness_cli.parse_natural_prompt("클로드 5.6으로 멀티 에이전트 워크숍 만들어줘")
+        self.assertEqual(claude_route["model"], "claude-sonnet-5-6")
+        self.assertIn("claude-agent-sdk", claude_route["stack"].split(","))
+
+        ca_dir = harness_cli.init_workshop(
+            name="claude-sdk-agent-lab",
+            topic="클로드 5.6 멀티 에이전트 워크숍",
+            target_dir=str(self.temp_dir),
+            stack_str=claude_route["stack"],
+            model_name=claude_route["model"],
+            live_versions=False,
+        )
+        self.assertTrue((ca_dir / "workshop" / "01_starter" / "claude_agent.py").exists())
+        ca_final = (ca_dir / "workshop" / "02_final" / "claude_agent.py").read_text(encoding="utf-8")
+        self.assertIn("ClaudeAgentOptions", ca_final)
+        self.assertIn("query(", ca_final)
+        self.assertIn("max_turns", ca_final)
+        self.assertIn("evaluate_tool_permission", ca_final)
+        self.assertTrue(harness_cli.test_workshop(str(ca_dir)))
+
+        # 4. Framework-free Pure Python ReAct loop routing & dedicated track
+        react_route = harness_cli.parse_natural_prompt("AI 에이전트 원리 핸즈온 워크숍 만들어줘")
+        self.assertIn("agent-loop", react_route["stack"].split(","))
+
+        ra_dir = harness_cli.init_workshop(
+            name="react-loop-lab",
+            topic="AI 에이전트 원리 핸즈온 워크숍",
+            target_dir=str(self.temp_dir),
+            stack_str=react_route["stack"],
+            model_name=react_route["model"],
+            live_versions=False,
+        )
+        self.assertTrue((ra_dir / "workshop" / "01_starter" / "react_agent.py").exists())
+        ra_final = (ra_dir / "workshop" / "02_final" / "react_agent.py").read_text(encoding="utf-8")
+        self.assertIn("run_react_loop", ra_final)
+        self.assertIn("max_turns", ra_final)
+        self.assertIn("check_input_guardrail", ra_final)
+        self.assertIn("submit_booking_request", ra_final)
+        self.assertTrue(harness_cli.test_workshop(str(ra_dir)))
+
+        # 5. Template sync & doctor check
+        self.assertTrue(harness_cli.doctor_workshop())
+
 
 if __name__ == "__main__":
     unittest.main()
