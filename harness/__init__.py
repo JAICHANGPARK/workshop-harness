@@ -3,7 +3,7 @@
 harness - Modular Core Package for Workshop Harness
 """
 
-__version__ = "2026.11.14"
+__version__ = "2026.12.26"
 
 from .auditors import (
     audit_compatibility,

@@ -1,9 +1,9 @@
 [project]
 name = "workshop-harness"
-version = "2026.11.14"
-description = "AI Agent Harness, 22-Skill Suite & CLI Automation Toolkit for Tech Workshops, BWAI, DevFest, and Hands-on Coding Labs"
+version = "2026.12.26"
+description = "AI Agent Harness, 24-Skill Suite & CLI Automation Toolkit for Tech Workshops, BWAI, DevFest, and Hands-on Coding Labs"
 readme = "README.md"
-requires-python = ">=3.9"
+requires-python = ">=3.10"
 dependencies = [
     "reportlab>=4.0.0",
     "pymupdf>=1.23.0",
