@@ -451,7 +451,15 @@ def parse_natural_prompt(prompt: str) -> dict:
                 stack_items.append("polyglot")
         if has_claude:
             stack_items.append("claude")
-            if "claude-agent-sdk" in lower or "agent sdk" in lower:
+            if (
+                not is_adk
+                and (
+                    "claude-agent-sdk" in lower
+                    or "agent sdk" in lower
+                    or "에이전트 sdk" in lower
+                    or any(k in lower for k in ["multi-agent", "멀티 에이전트", "멀티에이전트", "에이전트", "agent"])
+                )
+            ):
                 stack_items.append("claude-agent-sdk")
         if has_openai:
             stack_items.append("openai")
@@ -510,6 +518,20 @@ def parse_natural_prompt(prompt: str) -> dict:
             stack_items.append("agy-cli")
         if has_antigravity_sdk:
             stack_items.append("antigravity-sdk")
+
+    has_agent_intent = (
+        _has_ascii_kw("agent|agents|react|tool-calling|agentic")
+        or any(k in lower for k in ["에이전트", "멀티 에이전트", "멀티에이전트", "툴 콜링", "함수 호출", "from scratch", "직접 구현"])
+    )
+    if (
+        has_agent_intent
+        and "python" in stack_items
+        and not any(
+            k in stack_items
+            for k in ["adk", "antigravity", "claude-agent-sdk", "openai-agents", "image-gen", "gemini-live", "openai-realtime"]
+        )
+    ):
+        stack_items.append("agent-loop")
 
     seen_stack = []
     for s in stack_items:
