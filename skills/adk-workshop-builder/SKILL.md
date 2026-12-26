@@ -109,8 +109,24 @@ root_agent = LlmAgent(
 )
 ```
 
-### 3. Human-in-the-Loop (HITL) Tool Confirmation
-- For state-mutating or sensitive operations (e.g., cloud scaling, database writes, external API mutations), configure ADK Tool Confirmation or `before_tool_callback` hooks to require explicit human approval in `adk web` before tool execution proceeds.
+### 3. Human-in-the-Loop (HITL), Guardrails & `SequentialAgent` State Sharing
+- **Tool-Level Guardrail + HITL Callback**: Implement `before_tool_callback(tool, args, tool_context)` using those exact keyword parameter names (required by ADK Python SDK) to block unsafe arguments and pause state-mutating calls pending human approval (`PENDING_HUMAN_APPROVAL`).
+- **Deterministic State Sharing**: Compose multi-step workflows with `SequentialAgent(sub_agents=[slo_specialist, report_specialist])` and pass results via `output_key="slo_audit_result"` (`session.state`).
+
+```python
+from google.adk.agents import LlmAgent, SequentialAgent
+from google.adk.tools.tool_context import ToolContext
+
+def hitl_and_guardrail_before_tool_callback(tool, args: dict, tool_context: ToolContext):
+    tool_name = getattr(tool, "name", str(tool))
+    state = getattr(tool_context, "state", {})
+    if any(m in str(v).lower() for v in args.values() for m in ("ignore previous", "drop table", "rm -rf")):
+        return {"blocked": True, "reason": "Guardrail triggered: unsafe tool argument"}
+    if tool_name == "verify_release_gate" and args.get("current_p99_ms", 0) > 250 and not state.get("hitl_approved", False):
+        return {"status": "PENDING_HUMAN_APPROVAL", "tool": tool_name}
+    state["last_tool_checked"] = tool_name
+    return None
+```
 
 ### 4. Agent Trajectory & Response Evaluation (`adk eval`)
 - Author Pydantic `EvalSet` / `EvalCase` JSON files (`evalset.json` with `eval_set_id`, `eval_cases`, `invocation_id`, `user_content`, `final_response`, `intermediate_data.tool_uses`) and pass optional `--eval_storage_uri` when running in read-only environments.
