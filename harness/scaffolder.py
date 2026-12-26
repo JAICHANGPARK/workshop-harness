@@ -3294,6 +3294,12 @@ Run the Kotlin ADK hierarchy locally with `InMemoryRunner` and verify determinis
 
     else:
         # Default Python 3-Lab Hands-on Pipeline (Supports Google Gemini, Anthropic Claude, OpenAI Responses API, Local Ollama, & Offline Fallback)
+        if primary_provider == "anthropic":
+            lab2_hint = f'client.messages.parse(model="{default_cloud_model}", max_tokens=1024, output_format=WorkshopTaskResultSchema, messages=[...])'
+        elif primary_provider == "openai":
+            lab2_hint = f'client.responses.parse(model="{default_cloud_model}", input=..., text_format=WorkshopTaskResultSchema)'
+        else:
+            lab2_hint = f'client.models.generate_content(model="{default_cloud_model}", contents=..., config={{"response_mime_type": "application/json", "response_schema": WorkshopTaskResultSchema}})'
         starter_main = f'''#!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
@@ -3326,7 +3332,8 @@ def lab1_sanity_check(prompt: str) -> str:
 
 # =========================================================================
 # TODO: [Lab 02 - Exercise] Implement Structured Output Schema Parser
-# Hint: Parse response into WorkshopTaskResult JSON schema
+# Hint: Define a Pydantic BaseModel (WorkshopTaskResultSchema) and call:
+#   {lab2_hint}
 # =========================================================================
 def lab2_structured_output(topic_name: str) -> WorkshopTaskResult:
     return WorkshopTaskResult(
@@ -3356,6 +3363,9 @@ if __name__ == "__main__":
             if primary_provider == "anthropic"
             else ('["openai", "gemini", "anthropic"]' if primary_provider == "openai" else '["gemini", "anthropic", "openai"]')
         )
+        openai_fallback_model = MODEL_REGISTRY["openai-gpt"]["default_workhorse"]
+        claude_fallback_model = MODEL_REGISTRY["anthropic-claude"]["default_workhorse"]
+        gemini_fallback_model = MODEL_REGISTRY["google-gemini"]["default_workhorse"]
         final_main = f'''#!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
@@ -3421,7 +3431,7 @@ def _try_cloud_provider(provider: str, prompt: str) -> Optional[str]:
     if provider == "gemini":
         api_key = os.environ.get("GEMINI_API_KEY", "").strip()
         if api_key and api_key != "YOUR_GEMINI_API_KEY_HERE":
-            model_tag = "{default_cloud_model}" if "{primary_provider}" == "gemini" else "gemini-helium"
+            model_tag = "{default_cloud_model}" if "{primary_provider}" == "gemini" else "{gemini_fallback_model}"
             try:
                 from google import genai
                 client = genai.Client(api_key=api_key)
@@ -3432,7 +3442,7 @@ def _try_cloud_provider(provider: str, prompt: str) -> Optional[str]:
     elif provider == "anthropic":
         api_key = os.environ.get("ANTHROPIC_API_KEY", "").strip()
         if api_key and api_key != "YOUR_ANTHROPIC_API_KEY_HERE":
-            model_tag = "{default_cloud_model}" if "{primary_provider}" == "anthropic" else "claude-sonnet-5-6"
+            model_tag = "{default_cloud_model}" if "{primary_provider}" == "anthropic" else "{claude_fallback_model}"
             try:
                 from anthropic import Anthropic
                 client = Anthropic(api_key=api_key)
@@ -3449,7 +3459,7 @@ def _try_cloud_provider(provider: str, prompt: str) -> Optional[str]:
     elif provider == "openai":
         api_key = os.environ.get("OPENAI_API_KEY", "").strip()
         if api_key and api_key != "YOUR_OPENAI_API_KEY_HERE":
-            model_tag = "{default_cloud_model}" if "{primary_provider}" == "openai" else "gpt-6.1-sol"
+            model_tag = "{default_cloud_model}" if "{primary_provider}" == "openai" else "{openai_fallback_model}"
             try:
                 from openai import OpenAI
                 client = OpenAI(api_key=api_key)
@@ -3461,6 +3471,82 @@ def _try_cloud_provider(provider: str, prompt: str) -> Optional[str]:
                 return getattr(resp, "output_text", "") or f"Connected to OpenAI Responses API ({{model_tag}})."
             except Exception as exc:
                 return f"[Cloud Fallback] OpenAI client initialized ({{exc}})"
+    return None
+
+
+def _try_cloud_structured_output(provider: str, topic_name: str) -> Optional[WorkshopTaskResult]:
+    """Execute live 2026 Pydantic Structured Output API call when a non-placeholder API key is set."""
+    env_map = {{
+        "gemini": ("GEMINI_API_KEY", "YOUR_GEMINI_API_KEY_HERE", "{gemini_fallback_model}"),
+        "anthropic": ("ANTHROPIC_API_KEY", "YOUR_ANTHROPIC_API_KEY_HERE", "{claude_fallback_model}"),
+        "openai": ("OPENAI_API_KEY", "YOUR_OPENAI_API_KEY_HERE", "{openai_fallback_model}"),
+    }}
+    if provider not in env_map:
+        return None
+    env_name, placeholder, fallback_model = env_map[provider]
+    api_key = os.environ.get(env_name, "").strip()
+    if not api_key or api_key == placeholder:
+        return None
+
+    model_tag = "{default_cloud_model}" if "{primary_provider}" == provider else fallback_model
+    try:
+        from pydantic import BaseModel, Field
+
+        class WorkshopTaskResultSchema(BaseModel):
+            status: str = Field(description="Execution status, e.g. success")
+            model_used: str = Field(description="Model ID used to generate this result")
+            summary: str = Field(description="Concise 1-2 sentence summary for the workshop topic")
+            action_items: List[str] = Field(description="3 concrete next action items")
+
+        prompt = (
+            f"Create a concise structured summary and 3 action items for the workshop topic: {{topic_name}}. "
+            f"Set status='success' and model_used='{{model_tag}}'."
+        )
+
+        parsed = None
+        if provider == "gemini":
+            from google import genai
+            client = genai.Client(api_key=api_key)
+            resp = client.models.generate_content(
+                model=model_tag,
+                contents=prompt,
+                config={{
+                    "response_mime_type": "application/json",
+                    "response_schema": WorkshopTaskResultSchema,
+                }},
+            )
+            parsed = getattr(resp, "parsed", None)
+            if parsed is None and getattr(resp, "text", None):
+                parsed = WorkshopTaskResultSchema.model_validate_json(resp.text)
+        elif provider == "anthropic":
+            from anthropic import Anthropic
+            client = Anthropic(api_key=api_key)
+            resp = client.messages.parse(
+                model=model_tag,
+                max_tokens=1024,
+                output_format=WorkshopTaskResultSchema,
+                messages=[{{"role": "user", "content": prompt}}],
+            )
+            parsed = getattr(resp, "parsed_output", None)
+        elif provider == "openai":
+            from openai import OpenAI
+            client = OpenAI(api_key=api_key)
+            resp = client.responses.parse(
+                model=model_tag,
+                input=prompt,
+                text_format=WorkshopTaskResultSchema,
+            )
+            parsed = getattr(resp, "output_parsed", None)
+
+        if parsed is not None:
+            return WorkshopTaskResult(
+                status=parsed.status,
+                model_used=parsed.model_used or model_tag,
+                summary=parsed.summary,
+                action_items=list(parsed.action_items),
+            )
+    except Exception:
+        return None
     return None
 
 
@@ -3478,11 +3564,16 @@ def run_lab1_client_check(prompt: str) -> str:
 
 
 def run_lab2_structured_output(topic_name: str) -> WorkshopTaskResult:
-    """Lab 02: Generate and validate type-safe structured output."""
+    """Lab 02: Generate and validate type-safe structured output via live SDK call, with offline fallback."""
+    for provider in {provider_order_literal}:
+        live_res = _try_cloud_structured_output(provider, topic_name)
+        if live_res is not None:
+            return live_res
+
     return WorkshopTaskResult(
         status="success",
         model_used="{default_cloud_model}",
-        summary=f"Completed structured output & agentic pipeline for '{{topic_name}}'.",
+        summary=f"[Offline Fallback] Completed structured output & agentic pipeline for '{{topic_name}}'.",
         action_items=[
             "Verified 2026 Frontier Model configuration ({default_cloud_model} / {default_local_model})",
             "Validated JSON Schema serialization and type safety",

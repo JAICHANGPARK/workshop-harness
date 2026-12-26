@@ -18,6 +18,7 @@ from .registry import (
     MODEL_REGISTRY,
     TEMPLATES_DIR,
 )
+from .versions import DEFAULT_SDK_VERSIONS
 
 
 def list_models(provider: str = None):
@@ -80,11 +81,11 @@ def audit_models(target_dir: str, fix: bool = False) -> bool:
                         file_has_findings = True
                 if "google.generativeai" in line:
                     rel_path = fpath.relative_to(target)
-                    findings.append((str(rel_path), line_idx, "google.generativeai (Legacy SDK import)", "from google import genai (google-genai >= 3.0.0)"))
+                    findings.append((str(rel_path), line_idx, "google.generativeai (Legacy SDK import)", f"from google import genai (google-genai >= {DEFAULT_SDK_VERSIONS['python']['google-genai']})"))
                     unfixable_sdk_findings.append((str(rel_path), line_idx))
                 if "google-generativeai" in line:
                     rel_path = fpath.relative_to(target)
-                    findings.append((str(rel_path), line_idx, "google-generativeai (Legacy SDK package)", "google-genai (>=3.0.0)"))
+                    findings.append((str(rel_path), line_idx, "google-generativeai (Legacy SDK package)", f"google-genai (>={DEFAULT_SDK_VERSIONS['python']['google-genai']})"))
                     file_has_findings = True
 
             if fix and file_has_findings:
@@ -407,9 +408,11 @@ def audit_persona_loop(topic: str, target_dir: str = None):
         "has_manifest": False,
     }
 
+    py_v = DEFAULT_SDK_VERSIONS["python"]
+    npm_v = DEFAULT_SDK_VERSIONS["npm"]
     workhorse_display = MODEL_REGISTRY["google-gemini"]["default_workhorse"]
     flagship_display = MODEL_REGISTRY["google-gemini"]["flagship_reasoning"]
-    sdk_display = "google-genai >= 3.0.0, @google/genai >= 3.0.0"
+    sdk_display = f'google-genai >= {py_v["google-genai"]}, @google/genai >= {npm_v["@google/genai"]}'
 
     if target_dir:
         target = Path(target_dir).resolve()
@@ -440,9 +443,9 @@ def audit_persona_loop(topic: str, target_dir: str = None):
                         flagship_display = m_coord.group(1)
 
             if workhorse_display.startswith("claude-"):
-                sdk_display = "anthropic >= 2.8.0, @anthropic-ai/sdk >= 1.7.0"
+                sdk_display = f'anthropic >= {py_v["anthropic"]}, @anthropic-ai/sdk >= {npm_v["@anthropic-ai/sdk"]}'
             elif workhorse_display.startswith("gpt-"):
-                sdk_display = "openai >= 3.67.0, openai-agents >= 0.26.2"
+                sdk_display = f'openai >= {py_v["openai"]}, openai-agents >= {py_v["openai-agents"]}'
 
             # 2. Compute genuine readiness checks across all 4 personas
             metrics["has_eli5_guide"] = (target / "docs" / "eli5-concept-cheat-sheet.md").exists()
@@ -607,7 +610,7 @@ def doctor_workshop(target_dir: str = None) -> bool:
         all_ok = all_ok and py_ok
 
         # 2. Required/Recommended CLIs
-        for tool_name, required in [("git", True), ("uv", False), ("ollama", False), ("oc", False), ("colab", False), ("marp", False)]:
+        for tool_name, required in [("git", True), ("uv", False), ("ollama", False), ("agy", False), ("oc", False), ("colab", False), ("marp", False)]:
             found = shutil.which(tool_name) is not None
             level = "PASS" if found else ("FAIL" if required else "INFO")
             note = "installed" if found else ("missing (required)" if required else "not installed (optional)")
@@ -724,8 +727,12 @@ def doctor_workshop(target_dir: str = None) -> bool:
         unfilled.append("repo")
     if "YOUR_SURVEY_ID" in str(ev.get("survey_url", "")):
         unfilled.append("survey_url")
-    if unfilled:
-        print(f"  [INFO] Stage placeholders remaining in workshop.json ({', '.join(unfilled)}): fill before going on stage and run `rebuild --target . --refresh-facilitator`.")
+    _rec(
+        "Stage metadata finalized (repo & survey_url)",
+        not unfilled,
+        False,
+        "ready" if not unfilled else f"fill {', '.join(unfilled)} in workshop.json then run: rebuild --target . --refresh-facilitator",
+    )
 
     all_required_ok = all(ok for ok, req in checks if req)
     print("=" * 72)
